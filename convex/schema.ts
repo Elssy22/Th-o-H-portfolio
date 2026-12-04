@@ -8,6 +8,12 @@ export default defineSchema({
     // false = brouillon, visible seulement dans le back office.
     // Absent (shoots créés avant le mode brouillon) = en ligne.
     published: v.optional(v.boolean()),
+    // Fiche du shoot (toutes facultatives) : affichées sur le site si remplies
+    location: v.optional(v.string()),
+    // "2026-09" (mois + année) ou "2026" (année seule)
+    shotOn: v.optional(v.string()),
+    description: v.optional(v.string()),
+    credits: v.optional(v.array(v.object({ role: v.string(), name: v.string() }))),
     order: v.number(),
     createdAt: v.number(),
   }).index("by_order", ["order"]),

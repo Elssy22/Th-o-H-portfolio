@@ -4,6 +4,7 @@ import { useQuery } from "convex/react";
 import { useEffect, useRef, useState } from "react";
 import { api } from "../../convex/_generated/api";
 import Header from "@/components/Header";
+import { shootMeta } from "@/lib/shootFormat";
 
 const LAYOUTS = [
   { key: "list", cols: "grid-cols-1 md:grid-cols-2", icon: "list" },
@@ -117,6 +118,7 @@ export default function Home() {
   const [activeShoot, setActiveShoot] = useState<number | null>(null);
   const [activePhoto, setActivePhoto] = useState(0);
   const [closing, setClosing] = useState(false);
+  const [infoOpen, setInfoOpen] = useState(false);
   const [layout, setLayout] = useState<typeof LAYOUTS[number]["key"]>("grid");
 
   const refs = useRevealOnScroll(visibleShoots.length);
@@ -125,6 +127,7 @@ export default function Home() {
 
   function openAt(i: number) {
     setClosing(false);
+    setInfoOpen(false);
     setActivePhoto(0);
     setActiveShoot(i);
   }
@@ -152,14 +155,24 @@ export default function Home() {
   useEffect(() => {
     if (!openShoot) return;
     function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") closeLightbox();
+      if (e.key === "Escape") {
+        // Échap ferme d'abord le panneau Infos, puis la visionneuse
+        if (infoOpen) setInfoOpen(false);
+        else closeLightbox();
+      }
       if (e.key === "ArrowRight") nextPhoto();
       if (e.key === "ArrowLeft") prevPhoto();
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [openShoot]);
+  }, [openShoot, infoOpen]);
+
+  const openMeta = openShoot ? shootMeta(openShoot) : "";
+  // ?? : tolère une base Convex pas encore à jour (aperçus de branche)
+  const openDescription = openShoot?.description ?? "";
+  const openCredits = openShoot?.credits ?? [];
+  const hasDetails = openDescription.trim() !== "" || openCredits.length > 0;
 
   return (
     <>
@@ -243,9 +256,9 @@ export default function Home() {
 
       {openShoot && (
         <div
-          className={`lightbox-backdrop fixed inset-0 bg-black/95 z-50 flex items-center justify-center p-6 select-none ${
+          className={`lightbox-backdrop fixed inset-0 bg-black/95 z-50 flex items-center justify-center p-6 select-none transition-[padding] duration-300 ${
             closing ? "" : "is-open"
-          }`}
+          } ${infoOpen ? "md:pr-[404px]" : ""}`}
           onClick={closeLightbox}
           onContextMenu={(e) => e.preventDefault()}
         >
@@ -264,7 +277,7 @@ export default function Home() {
               src={openShoot.items[activePhoto].url ?? ""}
               alt=""
               draggable={false}
-              className={`lightbox-media max-h-[80vh] max-w-full object-contain ${closing ? "" : "is-open"}`}
+              className={`lightbox-media ${openMeta || hasDetails ? "max-h-[72vh]" : "max-h-[80vh]"} max-w-full object-contain ${closing ? "" : "is-open"}`}
               onClick={(e) => e.stopPropagation()}
               onContextMenu={(e) => e.preventDefault()}
             />
@@ -275,7 +288,7 @@ export default function Home() {
               controlsList="nodownload"
               disablePictureInPicture
               autoPlay
-              className={`lightbox-media max-h-[80vh] max-w-full object-contain ${closing ? "" : "is-open"}`}
+              className={`lightbox-media ${openMeta || hasDetails ? "max-h-[72vh]" : "max-h-[80vh]"} max-w-full object-contain ${closing ? "" : "is-open"}`}
               onClick={(e) => e.stopPropagation()}
               onContextMenu={(e) => e.preventDefault()}
             />
@@ -285,27 +298,94 @@ export default function Home() {
             <button
               onClick={nextPhoto}
               aria-label="Photo suivante"
-              className="absolute right-3 md:right-8 top-1/2 -translate-y-1/2 text-white/70 hover:text-white text-3xl px-3 py-2 z-10"
+              className={`absolute right-3 top-1/2 -translate-y-1/2 text-white/70 hover:text-white text-3xl px-3 py-2 z-10 ${
+                infoOpen ? "md:right-[404px]" : "md:right-8"
+              }`}
             >
               ›
             </button>
           )}
 
-          {(openShoot.title || openShoot.summary) && (
+          {(openShoot.title || openShoot.summary || openMeta || hasDetails) && (
             <div
-              className="absolute bottom-6 left-0 right-0 text-center px-6"
+              className={`absolute bottom-6 left-0 right-0 text-center px-6 transition-[right] duration-300 ${
+                infoOpen ? "md:right-[380px]" : ""
+              }`}
               onClick={(e) => e.stopPropagation()}
             >
               {openShoot.title && <p className="uppercase tracking-wide text-sm">{openShoot.title}</p>}
               {openShoot.summary && (
                 <p className="text-white/60 text-xs mt-1 max-w-xl mx-auto">{openShoot.summary}</p>
               )}
+              {(openMeta || hasDetails) && (
+                <p className="mt-1.5 flex items-center justify-center gap-3 text-xs text-white/60">
+                  {openMeta && <span>{openMeta}</span>}
+                  {hasDetails && (
+                    <button
+                      type="button"
+                      onClick={() => setInfoOpen((o) => !o)}
+                      aria-expanded={infoOpen}
+                      className="rounded-full border border-white/30 px-3 py-1 text-white transition-colors hover:border-white/70"
+                    >
+                      Infos {infoOpen ? "−" : "+"}
+                    </button>
+                  )}
+                </p>
+              )}
             </div>
+          )}
+
+          {hasDetails && (
+            <aside
+              aria-label="Infos du shoot"
+              aria-hidden={!infoOpen}
+              onClick={(e) => e.stopPropagation()}
+              className={`fixed z-20 overflow-y-auto bg-[#0b0b0b] transition-transform duration-300 ease-out
+                inset-x-0 bottom-0 max-h-[55vh] rounded-t-2xl border-t border-white/10 px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-3
+                md:inset-x-auto md:right-0 md:top-0 md:bottom-0 md:max-h-none md:w-[380px] md:rounded-none md:border-l md:border-t-0 md:px-9 md:pt-12
+                ${infoOpen ? "translate-y-0 md:translate-x-0" : "translate-y-full md:translate-y-0 md:translate-x-full"}`}
+            >
+              <button
+                type="button"
+                onClick={() => setInfoOpen(false)}
+                aria-label="Fermer les infos"
+                className="mx-auto mb-4 block h-6 w-16 md:hidden"
+              >
+                <span className="mx-auto block h-1 w-10 rounded-full bg-white/25" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setInfoOpen(false)}
+                aria-label="Fermer les infos"
+                className="absolute right-5 top-5 hidden text-white/50 hover:text-white md:block"
+              >
+                ✕
+              </button>
+              {openShoot.title && <h2 className="font-serif text-2xl leading-tight">{openShoot.title}</h2>}
+              {openMeta && <p className="mt-2 text-xs text-white/50">{openMeta}</p>}
+              {openShoot.summary && <p className="mt-5 text-sm text-white/60">{openShoot.summary}</p>}
+              {openDescription && (
+                <p className="mt-5 whitespace-pre-line text-sm leading-relaxed text-white/75">{openDescription}</p>
+              )}
+              {openCredits.length > 0 && (
+                <>
+                  <p className="mt-8 text-[10px] uppercase tracking-[0.3em] text-white/40">Crédits</p>
+                  <dl className="mt-3 text-[13px]">
+                    {openCredits.map((c, i) => (
+                      <div key={i} className="flex justify-between gap-6 border-b border-white/[0.08] py-2">
+                        <dt className="text-white/45">{c.role}</dt>
+                        <dd className="text-right">{c.name}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </>
+              )}
+            </aside>
           )}
 
           {openShoot.items.length > 1 && (
             <div
-              className="absolute top-4 right-4 text-xs text-white/50"
+              className={`absolute top-4 right-4 text-xs text-white/50 ${infoOpen ? "md:right-[400px]" : ""}`}
               onClick={(e) => e.stopPropagation()}
             >
               {activePhoto + 1} / {openShoot.items.length}

@@ -1,5 +1,17 @@
 import type { Id } from "../../../convex/_generated/dataModel";
 
+export type Credit = { role: string; name: string };
+
+// Textes du shoot enregistrés automatiquement pendant la frappe
+export type ShootFields = {
+  title: string;
+  summary: string;
+  location: string;
+  shotOn: string;
+  description: string;
+  credits: Credit[];
+};
+
 // Appels aux routes /api/admin/* : une erreur est levée si la réponse n'est pas OK,
 // pour que l'interface puisse l'afficher au lieu d'échouer en silence.
 async function send<T = unknown>(url: string, method: string, body?: unknown): Promise<T> {
@@ -18,8 +30,8 @@ export const adminApi = {
     send<{ ok: true; id: Id<"shoots"> }>("/api/admin/shoots", "POST", { title, summary: "", published: false }),
   setPublished: (id: Id<"shoots">, published: boolean) =>
     send("/api/admin/shoots", "PATCH", { id, published }),
-  updateShoot: (id: Id<"shoots">, title: string, summary: string) =>
-    send("/api/admin/shoots", "PATCH", { id, title, summary }),
+  updateShoot: (id: Id<"shoots">, fields: Partial<ShootFields>) =>
+    send("/api/admin/shoots", "PATCH", { id, ...fields }),
   deleteShoot: (id: Id<"shoots">) => send("/api/admin/shoots", "DELETE", { id }),
   reorderShoots: (orderedIds: string[]) => send("/api/admin/shoots-reorder", "POST", { orderedIds }),
   reorderItems: (orderedIds: string[]) => send("/api/admin/reorder", "POST", { orderedIds }),

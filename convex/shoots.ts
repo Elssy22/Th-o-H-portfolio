@@ -35,6 +35,10 @@ async function withItems(ctx: QueryCtx, shoots: Doc<"shoots">[]) {
         summary: shoot.summary ?? "",
         order: shoot.order,
         published: isPublished(shoot),
+        location: shoot.location ?? "",
+        shotOn: shoot.shotOn ?? "",
+        description: shoot.description ?? "",
+        credits: shoot.credits ?? [],
         items: resolvedItems,
       };
     })
@@ -82,6 +86,8 @@ export const create = mutation({
   },
 });
 
+const creditValidator = v.array(v.object({ role: v.string(), name: v.string() }));
+
 export const update = mutation({
   args: {
     token: v.string(),
@@ -89,13 +95,36 @@ export const update = mutation({
     title: v.optional(v.string()),
     summary: v.optional(v.string()),
     published: v.optional(v.boolean()),
+    location: v.optional(v.string()),
+    shotOn: v.optional(v.string()),
+    description: v.optional(v.string()),
+    credits: v.optional(creditValidator),
   },
-  handler: async (ctx, { token, id, title, summary, published }) => {
+  handler: async (ctx, { token, id, published, ...fields }) => {
     checkAdmin(token);
-    const patch: Record<string, unknown> = {};
-    if (title !== undefined) patch.title = title;
-    if (summary !== undefined) patch.summary = summary;
-    if (published !== undefined) patch.published = published;
+    const shoot = await ctx.db.get(id);
+    if (!shoot) throw new Error("Not found");
+    const patch: Partial<Doc<"shoots">> = {};
+    for (const [key, value] of Object.entries(fields)) {
+      if (value !== undefined) (patch as Record<string, unknown>)[key] = value;
+    }
+    if (patch.shotOn !== undefined && patch.shotOn !== "" && !/^\d{4}(-(0[1-9]|1[0-2]))?$/.test(patch.shotOn)) {
+      throw new Error("Date invalide");
+    }
+    if (patch.credits) {
+      // Une ligne sans nom ni rôle ne sert à rien sur le site
+      patch.credits = patch.credits
+        .map((c) => ({ role: c.role.trim(), name: c.name.trim() }))
+        .filter((c) => c.role || c.name);
+    }
+    if (published !== undefined) {
+      patch.published = published;
+      // Un brouillon qui passe en ligne arrive en tête du site : c'est le travail le plus récent
+      if (published && !isPublished(shoot)) {
+        const first = await ctx.db.query("shoots").withIndex("by_order").order("asc").first();
+        patch.order = (first?.order ?? 0) - 1;
+      }
+    }
     await ctx.db.patch(id, patch);
   },
 });

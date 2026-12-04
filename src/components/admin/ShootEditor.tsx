@@ -4,17 +4,16 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { Id } from "../../../convex/_generated/dataModel";
-import { adminApi } from "./api";
+import { adminApi, type ShootFields } from "./api";
 import { ChevronIcon, EyeOffIcon, TrashIcon } from "./icons";
 import MediaGrid, { type MediaItem } from "./MediaGrid";
 import { countLabel } from "./labels";
+import ShootInfos from "./ShootInfos";
 import { SaveIndicator, errorMessage, useAdminUI, type SaveState } from "./ui";
 import { useAdminShoots } from "./useShoots";
 
-type Shoot = {
+type Shoot = ShootFields & {
   _id: Id<"shoots">;
-  title: string;
-  summary: string;
   published: boolean;
   items: MediaItem[];
 };
@@ -53,13 +52,20 @@ function StatusPill({ published }: { published: boolean }) {
   );
 }
 
-// Enregistre titre et résumé tout seuls, 0,9 s après la dernière frappe.
+// Enregistre les textes du shoot tout seuls, 0,9 s après la dernière frappe.
 function useAutosave(shoot: Shoot) {
   const { toast } = useAdminUI();
-  const [title, setTitle] = useState(shoot.title);
-  const [summary, setSummary] = useState(shoot.summary);
+  const initial: ShootFields = {
+    title: shoot.title,
+    summary: shoot.summary,
+    location: shoot.location,
+    shotOn: shoot.shotOn,
+    description: shoot.description,
+    credits: shoot.credits,
+  };
+  const [fields, setFields] = useState<ShootFields>(initial);
   const [state, setState] = useState<SaveState>("idle");
-  const latest = useRef({ title: shoot.title, summary: shoot.summary });
+  const latest = useRef<ShootFields>(initial);
   const dirty = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
@@ -68,11 +74,11 @@ function useAutosave(shoot: Shoot) {
     clearTimeout(timer.current);
     if (!dirty.current) return queue.current;
     dirty.current = false;
-    const { title, summary } = latest.current;
+    const snapshot = latest.current;
     setState("saving");
     queue.current = queue.current.then(async () => {
       try {
-        await adminApi.updateShoot(shoot._id, title, summary);
+        await adminApi.updateShoot(shoot._id, snapshot);
         if (dirty.current) return;
         setState("saved");
         setTimeout(() => setState((s) => (s === "saved" ? "idle" : s)), 2200);
@@ -92,14 +98,14 @@ function useAutosave(shoot: Shoot) {
   });
   useEffect(() => () => void flushRef.current(), []);
 
-  function edit(next: { title?: string; summary?: string }) {
+  // immediate : pour un choix dans une liste, pas besoin d'attendre la fin de la frappe
+  function edit(next: Partial<ShootFields>, immediate = false) {
     latest.current = { ...latest.current, ...next };
-    if (next.title !== undefined) setTitle(next.title);
-    if (next.summary !== undefined) setSummary(next.summary);
+    setFields(latest.current);
     dirty.current = true;
     setState("dirty");
     clearTimeout(timer.current);
-    timer.current = setTimeout(flush, 900);
+    timer.current = setTimeout(flush, immediate ? 0 : 900);
   }
 
   function cancel() {
@@ -107,7 +113,7 @@ function useAutosave(shoot: Shoot) {
     dirty.current = false;
   }
 
-  return { title, summary, state, edit, flush, cancel };
+  return { ...fields, fields, state, edit, flush, cancel };
 }
 
 function Editor({ shoot, position, total, isNew }: { shoot: Shoot; position: number; total: number; isNew: boolean }) {
@@ -135,7 +141,12 @@ function Editor({ shoot, position, total, isNew }: { shoot: Shoot; position: num
   // en silence, pour ne pas accumuler des « Sans titre » oubliés.
   async function leave(e?: React.MouseEvent) {
     e?.preventDefault();
-    const blank = !meta.title.trim() && !meta.summary.trim() && shoot.items.length === 0 && !uploading;
+    const f = meta.fields;
+    const blank =
+      ![f.title, f.summary, f.location, f.shotOn, f.description].some((s) => s.trim()) &&
+      f.credits.length === 0 &&
+      shoot.items.length === 0 &&
+      !uploading;
     if (!blank) {
       await meta.flush();
       router.push("/admin");
@@ -271,10 +282,13 @@ function Editor({ shoot, position, total, isNew }: { shoot: Shoot; position: num
           onChange={(e) => meta.edit({ summary: e.target.value })}
           onBlur={meta.flush}
           rows={2}
-          placeholder="Lieu, client, ambiance… Affiché au survol et dans la galerie."
+          placeholder="Une phrase : client, ambiance…"
           className="admin-underline mt-2 w-full resize-none border-b border-white/10 bg-transparent pb-3 text-[15px] leading-relaxed text-white/80 outline-none [field-sizing:content] placeholder:text-white/20"
         />
+        <p className="mt-1.5 text-[11px] text-white/30">Court : affiché au survol de la grille et sous les photos.</p>
       </section>
+
+      <ShootInfos fields={meta.fields} edit={meta.edit} flush={meta.flush} />
 
       <section className="mt-10">
         <div className="mb-4 flex flex-wrap items-end justify-between gap-x-4 gap-y-2">

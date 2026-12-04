@@ -29,14 +29,25 @@ export async function PATCH(req: NextRequest) {
   if (!(await requireAuth())) {
     return NextResponse.json({ ok: false }, { status: 401 });
   }
-  const { id, title, summary, published } = await req.json();
+  const body = await req.json();
+  const text = (value: unknown) => (typeof value === "string" ? value : undefined);
+  const credits = Array.isArray(body.credits)
+    ? body.credits.map((c: { role?: unknown; name?: unknown }) => ({
+        role: text(c?.role) ?? "",
+        name: text(c?.name) ?? "",
+      }))
+    : undefined;
   const convex = getConvexServerClient();
   await convex.mutation(api.shoots.update, {
     token: process.env.ADMIN_SECRET as string,
-    id: id as Id<"shoots">,
-    title,
-    summary,
-    published: typeof published === "boolean" ? published : undefined,
+    id: body.id as Id<"shoots">,
+    title: text(body.title),
+    summary: text(body.summary),
+    location: text(body.location),
+    shotOn: text(body.shotOn),
+    description: text(body.description),
+    credits,
+    published: typeof body.published === "boolean" ? body.published : undefined,
   });
   return NextResponse.json({ ok: true });
 }
