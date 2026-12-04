@@ -30,18 +30,18 @@ export default function MentionsLegales() {
 
           <Section title="Éditeur du site">
             <p>
-              Théo Hamel, [statut : micro-entrepreneur / autre]
+              Carré Croix, [forme juridique : SAS ?] au capital de [montant] €
               <br />
-              SIRET : [numéro SIRET]
+              RCS Caen 939 863 882
               <br />
-              Adresse : [adresse ou domiciliation]
+              Siège : 28 rue de l&apos;Église, Cesny-Bois-Halbout, 14220 Cesny-les-Sources
               <br />
               Contact :{" "}
               <a href={`mailto:${CONTACT}`} className="underline underline-offset-4 hover:opacity-70">
                 {CONTACT}
               </a>
             </p>
-            <p>Directeur de la publication : Théo Hamel.</p>
+            <p>Directeur de la publication : Théo Hamel, directeur général.</p>
           </Section>
 
           <Section title="Hébergement">
@@ -55,7 +55,7 @@ export default function MentionsLegales() {
 
           <Section title="Propriété intellectuelle">
             <p>
-              Les photos et vidéos présentées sur ce site sont la propriété de Théo Hamel ou de ses clients. Toute
+              Les photos et vidéos présentées sur ce site sont la propriété de Théo Hamel, de Carré Croix ou de leurs clients. Toute
               reproduction ou réutilisation sans autorisation écrite est interdite.
             </p>
           </Section>
