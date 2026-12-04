@@ -10,6 +10,7 @@ export type ShootFields = {
   shotOn: string;
   description: string;
   credits: Credit[];
+  tags: string[];
 };
 
 // Appels aux routes /api/admin/* : une erreur est levée si la réponse n'est pas OK,
@@ -32,6 +33,8 @@ export const adminApi = {
     send("/api/admin/shoots", "PATCH", { id, published }),
   updateShoot: (id: Id<"shoots">, fields: Partial<ShootFields>) =>
     send("/api/admin/shoots", "PATCH", { id, ...fields }),
+  addTag: (name: string) => send<{ ok: true; name: string }>("/api/admin/tags", "POST", { name }),
+  removeTag: (name: string) => send("/api/admin/tags", "DELETE", { name }),
   deleteShoot: (id: Id<"shoots">) => send("/api/admin/shoots", "DELETE", { id }),
   reorderShoots: (orderedIds: string[]) => send("/api/admin/shoots-reorder", "POST", { orderedIds }),
   reorderItems: (orderedIds: string[]) => send("/api/admin/reorder", "POST", { orderedIds }),

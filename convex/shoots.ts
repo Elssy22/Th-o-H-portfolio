@@ -39,6 +39,7 @@ async function withItems(ctx: QueryCtx, shoots: Doc<"shoots">[]) {
         shotOn: shoot.shotOn ?? "",
         description: shoot.description ?? "",
         credits: shoot.credits ?? [],
+        tags: shoot.tags ?? [],
         items: resolvedItems,
       };
     })
@@ -99,6 +100,7 @@ export const update = mutation({
     shotOn: v.optional(v.string()),
     description: v.optional(v.string()),
     credits: v.optional(creditValidator),
+    tags: v.optional(v.array(v.string())),
   },
   handler: async (ctx, { token, id, published, ...fields }) => {
     checkAdmin(token);
@@ -117,6 +119,7 @@ export const update = mutation({
         .map((c) => ({ role: c.role.trim(), name: c.name.trim() }))
         .filter((c) => c.role || c.name);
     }
+    if (patch.tags) patch.tags = [...new Set(patch.tags)];
     if (published !== undefined) {
       patch.published = published;
       // Un brouillon qui passe en ligne arrive en tête du site : c'est le travail le plus récent

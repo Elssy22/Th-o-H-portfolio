@@ -62,6 +62,7 @@ function useAutosave(shoot: Shoot) {
     shotOn: shoot.shotOn,
     description: shoot.description,
     credits: shoot.credits,
+    tags: shoot.tags,
   };
   const [fields, setFields] = useState<ShootFields>(initial);
   const [state, setState] = useState<SaveState>("idle");
@@ -145,6 +146,7 @@ function Editor({ shoot, position, total, isNew }: { shoot: Shoot; position: num
     const blank =
       ![f.title, f.summary, f.location, f.shotOn, f.description].some((s) => s.trim()) &&
       f.credits.length === 0 &&
+      f.tags.length === 0 &&
       shoot.items.length === 0 &&
       !uploading;
     if (!blank) {

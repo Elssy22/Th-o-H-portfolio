@@ -47,6 +47,7 @@ export async function PATCH(req: NextRequest) {
     shotOn: text(body.shotOn),
     description: text(body.description),
     credits,
+    tags: Array.isArray(body.tags) ? body.tags.filter((t: unknown) => typeof t === "string") : undefined,
     published: typeof body.published === "boolean" ? body.published : undefined,
   });
   return NextResponse.json({ ok: true });

@@ -1,8 +1,12 @@
 "use client";
 
-import { useRef } from "react";
-import type { Credit, ShootFields } from "./api";
+import { useQuery } from "convex/react";
+import { useRef, useState } from "react";
+import { api } from "../../../convex/_generated/api";
+import { adminApi, type Credit, type ShootFields } from "./api";
 import { PlusIcon } from "./icons";
+import { errorMessage, useAdminUI } from "./ui";
+import { useAdminShoots } from "./useShoots";
 
 const MONTHS = [
   "janvier",
@@ -161,6 +165,138 @@ function Credits({
   );
 }
 
+const chip =
+  "flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs transition-colors active:scale-[0.97]";
+
+function Tags({ selected, onChange }: { selected: string[]; onChange: (next: string[]) => void }) {
+  const { toast } = useAdminUI();
+  const tags = useQuery(api.tags.list);
+  const shoots = useAdminShoots();
+  const [adding, setAdding] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [managing, setManaging] = useState(false);
+
+  // Un tag ne peut quitter la liste que s'il ne sert à aucun shoot
+  const used = new Set((shoots ?? []).flatMap((s) => s.tags));
+  // Un tag retiré de la liste mais encore coché ici reste affiché
+  const all = [...(tags ?? []), ...selected.filter((s) => !(tags ?? []).includes(s))];
+
+  function toggle(name: string) {
+    onChange(selected.includes(name) ? selected.filter((t) => t !== name) : [...selected, name]);
+  }
+
+  async function create() {
+    const name = draft.trim();
+    setAdding(false);
+    setDraft("");
+    if (!name) return;
+    try {
+      const { name: saved } = await adminApi.addTag(name);
+      if (!selected.includes(saved)) onChange([...selected, saved]);
+    } catch (e) {
+      toast(errorMessage(e, "Le tag n'a pas pu être créé"), "error");
+    }
+  }
+
+  async function remove(name: string) {
+    try {
+      await adminApi.removeTag(name);
+      toast(`Tag « ${name} » supprimé`);
+    } catch (e) {
+      toast(errorMessage(e, "Ce tag sert encore à un shoot"), "error");
+    }
+  }
+
+  return (
+    <div className="mt-8">
+      <div className="flex items-baseline justify-between gap-4">
+        <p className={label}>Tags</p>
+        <button
+          type="button"
+          onClick={() => setManaging((m) => !m)}
+          className="text-[11px] text-white/35 transition-colors hover:text-ivory"
+        >
+          {managing ? "Terminé" : "Gérer la liste"}
+        </button>
+      </div>
+      {managing && (
+        <p className="mt-2 text-[11px] text-white/35">
+          Seuls les tags qui ne servent à aucun shoot peuvent être supprimés.
+        </p>
+      )}
+      <div className="mt-3 flex flex-wrap gap-2">
+        {tags === undefined && <span className="h-9 w-40 animate-pulse rounded-full bg-white/[0.05]" />}
+        {all.map((name) => {
+          const on = selected.includes(name);
+          if (managing) {
+            const removable = !used.has(name) && !on;
+            return (
+              <span key={name} className={`${chip} border-white/12 text-white/55`}>
+                {name}
+                {removable && (
+                  <button
+                    type="button"
+                    onClick={() => remove(name)}
+                    aria-label={`Supprimer le tag ${name}`}
+                    className="-mr-1 ml-0.5 text-white/40 hover:text-ember"
+                  >
+                    ✕
+                  </button>
+                )}
+              </span>
+            );
+          }
+          return (
+            <button
+              key={name}
+              type="button"
+              onClick={() => toggle(name)}
+              aria-pressed={on}
+              className={`${chip} ${
+                on ? "border-ivory bg-ivory text-black" : "border-white/12 text-white/60 hover:border-white/35 hover:text-ivory"
+              }`}
+            >
+              {on && <span aria-hidden>✓</span>}
+              {name}
+            </button>
+          );
+        })}
+        {!managing &&
+          (adding ? (
+            <input
+              autoFocus
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              onBlur={create}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  e.currentTarget.blur();
+                }
+                if (e.key === "Escape") {
+                  setDraft("");
+                  setAdding(false);
+                }
+              }}
+              maxLength={40}
+              placeholder="Nom du tag"
+              enterKeyHint="done"
+              className="w-36 rounded-full border border-ivory/40 bg-transparent px-3.5 py-2 text-xs text-ivory outline-none placeholder:text-white/25"
+            />
+          ) : (
+            <button
+              type="button"
+              onClick={() => setAdding(true)}
+              className={`${chip} border-dashed border-white/20 text-white/45 hover:border-white/40 hover:text-ivory`}
+            >
+              <PlusIcon size={11} /> Nouveau tag
+            </button>
+          ))}
+      </div>
+    </div>
+  );
+}
+
 export default function ShootInfos({
   fields,
   edit,
@@ -213,6 +349,8 @@ export default function ShootInfos({
       <p className="mt-1.5 text-[11px] text-white/30">Long : visible dans le panneau « Infos » de la visionneuse.</p>
 
       <Credits credits={fields.credits} onChange={(credits, immediate) => edit({ credits }, immediate)} onCommit={flush} />
+
+      <Tags selected={fields.tags} onChange={(tags) => edit({ tags }, true)} />
     </section>
   );
 }

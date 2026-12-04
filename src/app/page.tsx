@@ -78,7 +78,8 @@ function CoverVideo({ src, className }: { src: string; className: string }) {
   );
 }
 
-function useRevealOnScroll(count: number) {
+// key change quand la grille affiche d'autres shoots (nombre ou filtre)
+function useRevealOnScroll(key: string) {
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
 
   useEffect(() => {
@@ -106,14 +107,24 @@ function useRevealOnScroll(count: number) {
     });
 
     return () => observer.disconnect();
-  }, [count]);
+  }, [key]);
 
   return refs;
 }
 
 export default function Home() {
   const shoots = useQuery(api.shoots.list);
-  const visibleShoots = shoots?.filter((s) => s.items.length > 0) ?? [];
+  const tagOrder = useQuery(api.tags.list);
+  const [tag, setTag] = useState<string | null>(null);
+  const withMedia = shoots?.filter((s) => s.items.length > 0) ?? [];
+  // ?? [] : tolère une base Convex pas encore à jour (aperçus de branche)
+  const tagsOf = (s: (typeof withMedia)[number]) => s.tags ?? [];
+  // Seuls les tags d'au moins un shoot visible deviennent des filtres,
+  // dans l'ordre de la liste du back office
+  const used = new Set(withMedia.flatMap(tagsOf));
+  const filters = [...(tagOrder ?? []).filter((t) => used.has(t)), ...[...used].filter((t) => !(tagOrder ?? []).includes(t))];
+  const activeTag = tag !== null && used.has(tag) ? tag : null;
+  const visibleShoots = activeTag ? withMedia.filter((s) => tagsOf(s).includes(activeTag)) : withMedia;
 
   const [activeShoot, setActiveShoot] = useState<number | null>(null);
   const [activePhoto, setActivePhoto] = useState(0);
@@ -121,7 +132,7 @@ export default function Home() {
   const [infoOpen, setInfoOpen] = useState(false);
   const [layout, setLayout] = useState<typeof LAYOUTS[number]["key"]>("grid");
 
-  const refs = useRevealOnScroll(visibleShoots.length);
+  const refs = useRevealOnScroll(`${activeTag ?? ""}:${visibleShoots.length}`);
   const currentLayout = LAYOUTS.find((l) => l.key === layout) ?? LAYOUTS[1];
   const openShoot = activeShoot !== null ? visibleShoots[activeShoot] : null;
 
@@ -178,6 +189,29 @@ export default function Home() {
     <>
       <Header />
       <main className="flex-1 pb-20">
+        {filters.length > 0 && (
+          <nav
+            aria-label="Filtrer par thème"
+            className="flex gap-6 overflow-x-auto px-6 py-4 text-[11px] uppercase tracking-[0.25em] sm:justify-center"
+          >
+            {[null, ...filters].map((t) => {
+              const on = activeTag === t;
+              return (
+                <button
+                  key={t ?? "__all"}
+                  type="button"
+                  onClick={() => setTag(t)}
+                  aria-pressed={on}
+                  className={`shrink-0 border-b pb-1 uppercase tracking-[0.25em] transition-colors ${
+                    on ? "border-white text-white" : "border-transparent text-white/45 hover:text-white"
+                  }`}
+                >
+                  {t ?? "Tout"}
+                </button>
+              );
+            })}
+          </nav>
+        )}
         {shoots === undefined && (
           <div className="grid grid-cols-2 md:grid-cols-4 gap-[2px]">
             {Array.from({ length: 8 }).map((_, i) => (

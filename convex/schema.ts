@@ -14,9 +14,16 @@ export default defineSchema({
     shotOn: v.optional(v.string()),
     description: v.optional(v.string()),
     credits: v.optional(v.array(v.object({ role: v.string(), name: v.string() }))),
+    tags: v.optional(v.array(v.string())),
     order: v.number(),
     createdAt: v.number(),
   }).index("by_order", ["order"]),
+
+  // Liste des tags proposés (vide = liste par défaut, voir convex/tags.ts)
+  tags: defineTable({
+    name: v.string(),
+    createdAt: v.number(),
+  }),
 
   items: defineTable({
     shootId: v.optional(v.id("shoots")),

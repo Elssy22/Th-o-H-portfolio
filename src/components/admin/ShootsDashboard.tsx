@@ -1,15 +1,34 @@
 "use client";
 
+import { useQuery } from "convex/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { api } from "../../../convex/_generated/api";
 import { adminApi } from "./api";
 import { useOptimisticOrder } from "./hooks";
 import { EyeOffIcon, PlayIcon, PlusIcon } from "./icons";
 import { countLabel } from "./labels";
 import { SortableGrid, SortableItem } from "./Sortable";
 import { errorMessage, useAdminUI } from "./ui";
-import { useAdminShoots } from "./useShoots";
+import { useAdminShoots, type AdminShoot } from "./useShoots";
+
+type StatusFilter = "all" | "published" | "draft";
+
+function FilterChip({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={on}
+      className={`shrink-0 rounded-full border px-3.5 py-1.5 text-xs transition-colors ${
+        on ? "border-ivory bg-ivory text-black" : "border-white/12 text-white/55 hover:border-white/35 hover:text-ivory"
+      }`}
+    >
+      {children}
+    </button>
+  );
+}
 
 function NewShootButton({ className }: { className?: string }) {
   const router = useRouter();
@@ -51,12 +70,99 @@ export default function ShootsDashboard() {
     toast("Le nouvel ordre n'a pas pu être enregistré", "error")
   );
 
+  const [status, setStatus] = useState<StatusFilter>("all");
+  const [tag, setTag] = useState<string | null>(null);
+  const filtering = status !== "all" || tag !== null;
+  const shown = ordered.filter(
+    (s) =>
+      (status === "all" || (status === "published" ? s.published : !s.published)) &&
+      (tag === null || s.tags.includes(tag))
+  );
+  // Seuls les tags réellement utilisés servent de filtre, dans l'ordre de la liste
+  const tagOrder = useQuery(api.tags.list) ?? [];
+  const usedSet = new Set(ordered.flatMap((s) => s.tags));
+  const usedTags = [...tagOrder.filter((t) => usedSet.has(t)), ...[...usedSet].filter((t) => !tagOrder.includes(t))];
+
   const items = ordered.flatMap((s) => s.items);
   const videos = items.filter((i) => i.type === "video").length;
   const photos = items.length - videos;
   const drafts = ordered.filter((s) => !s.published).length;
   // En ligne mais sans photo : le site ne peut pas l'afficher
   const hidden = ordered.filter((s) => s.published && s.items.length === 0).length;
+
+  function card(shoot: AdminShoot, i: number) {
+    const cover = shoot.items[0];
+    const empty = shoot.items.length === 0;
+    const draft = !shoot.published;
+    return (
+      <Link
+        href={`/admin/shoot/${shoot._id}`}
+        draggable={false}
+        className="group block outline-none focus-visible:ring-1 focus-visible:ring-ivory/60 rounded-[3px]"
+      >
+        <div
+          className={`admin-card-cover relative aspect-[4/5] overflow-hidden rounded-[3px] bg-white/[0.05] ${
+            draft ? "outline outline-1 -outline-offset-1 outline-dashed outline-ivory/30" : ""
+          }`}
+        >
+          {cover?.type === "image" && (
+            <img
+              src={cover.url ?? ""}
+              alt=""
+              draggable={false}
+              loading={i < 8 ? "eager" : "lazy"}
+              className={`h-full w-full object-cover transition-[transform,opacity] duration-700 ease-out group-hover:scale-[1.04] ${
+                draft ? "opacity-55" : ""
+              }`}
+            />
+          )}
+          {cover?.type === "video" && (
+            <video
+              src={cover.url ? `${cover.url}#t=0.1` : undefined}
+              muted
+              playsInline
+              preload="metadata"
+              className={`pointer-events-none h-full w-full object-cover ${draft ? "opacity-55" : ""}`}
+            />
+          )}
+          {empty && (
+            <span className="absolute inset-0 flex flex-col items-center justify-center gap-2 border border-dashed border-white/10 text-white/30">
+              <PlusIcon size={18} />
+              <span className="text-[10px] uppercase tracking-[0.25em]">Ajouter des photos</span>
+            </span>
+          )}
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/50 via-black/0 to-black/0" />
+          <span className="absolute top-2 left-2.5 font-display italic text-[15px] text-white/80">
+            {String(i + 1).padStart(2, "0")}
+          </span>
+          {cover?.type === "video" && !draft && (
+            <span className="absolute top-2 right-2 flex h-5 w-5 items-center justify-center rounded-full bg-black/60 text-white">
+              <PlayIcon size={10} />
+            </span>
+          )}
+          {draft ? (
+            <span className="absolute top-2 right-2 rounded-full border border-ivory/50 bg-black/70 px-2 py-[3px] text-[9px] uppercase tracking-[0.18em] text-ivory backdrop-blur-sm">
+              Brouillon
+            </span>
+          ) : (
+            empty && (
+              <span className="absolute top-2 right-2 flex items-center gap-1 rounded-full bg-ember/90 px-2 py-[3px] text-[9px] uppercase tracking-[0.18em] text-white">
+                <EyeOffIcon size={10} /> Invisible
+              </span>
+            )
+          )}
+        </div>
+        <h2
+          className={`mt-3 font-display text-[19px] sm:text-[22px] leading-tight line-clamp-2 ${
+            shoot.title ? "text-ivory" : "italic text-white/35"
+          }`}
+        >
+          {shoot.title || "Sans titre"}
+        </h2>
+        <p className="mt-1 text-[10px] uppercase tracking-[0.2em] text-white/40">{countLabel(shoot.items)}</p>
+      </Link>
+    );
+  }
 
   return (
     <main className="mx-auto w-full max-w-6xl flex-1 px-4 sm:px-8 pt-8 sm:pt-12 pb-28">
@@ -89,7 +195,41 @@ export default function ShootsDashboard() {
       )}
 
       {ordered.length > 1 && (
-        <p className="mt-8 text-[11px] text-white/30">
+        <div className="mt-7 flex flex-col gap-3 border-y border-white/[0.07] py-3 lg:flex-row lg:items-center lg:justify-between">
+          <div className="-mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+            <FilterChip on={status === "all"} onClick={() => setStatus("all")}>Tous</FilterChip>
+            <FilterChip on={status === "published"} onClick={() => setStatus("published")}>
+              En ligne · {ordered.length - drafts}
+            </FilterChip>
+            <FilterChip on={status === "draft"} onClick={() => setStatus("draft")}>
+              Brouillons · {drafts}
+            </FilterChip>
+          </div>
+          {usedTags.length > 0 && (
+            <div className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+              <span className="mr-1 shrink-0 text-[10px] uppercase tracking-[0.3em] text-white/30">Tag</span>
+              {usedTags.map((t) => (
+                <FilterChip key={t} on={tag === t} onClick={() => setTag(tag === t ? null : t)}>
+                  {t}
+                </FilterChip>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {filtering && ordered.length > 1 && (
+        <p className="mt-4 text-[11px] text-white/30">
+          {shown.length} sur {ordered.length}.{" "}
+          <button type="button" onClick={() => { setStatus("all"); setTag(null); }} className="admin-link text-white/55 hover:text-ivory">
+            Retirer le filtre
+          </button>{" "}
+          pour changer l&apos;ordre du site.
+        </p>
+      )}
+
+      {ordered.length > 1 && !filtering && (
+        <p className="mt-4 text-[11px] text-white/30">
           <span className="admin-touch-only">Maintiens une carte appuyée puis glisse pour changer l&apos;ordre du site.</span>
           <span className="admin-pointer-only">Glisse une carte pour changer l&apos;ordre du site.</span>
         </p>
@@ -116,87 +256,29 @@ export default function ShootsDashboard() {
         </div>
       )}
 
-      {ordered.length > 0 && (
+      {ordered.length > 0 && filtering && (
+        <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-x-3 gap-y-6 sm:gap-x-5 sm:gap-y-8">
+          {shown.map((shoot) => (
+            <div key={shoot._id}>{card(shoot, ordered.indexOf(shoot))}</div>
+          ))}
+        </div>
+      )}
+
+      {filtering && shown.length === 0 && (
+        <p className="mt-10 border-y border-white/[0.07] py-14 text-center text-sm text-white/40">Aucun shoot ne correspond à ce filtre.</p>
+      )}
+
+      {ordered.length > 0 && !filtering && (
         <SortableGrid
           ids={ordered.map((s) => s._id)}
           onMove={move}
           className="mt-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-x-3 gap-y-6 sm:gap-x-5 sm:gap-y-8"
         >
-          {ordered.map((shoot, i) => {
-            const cover = shoot.items[0];
-            const empty = shoot.items.length === 0;
-            const draft = !shoot.published;
-            return (
-              <SortableItem key={shoot._id} id={shoot._id} label={`${shoot.title || "Sans titre"}, position ${i + 1}`}>
-                <Link
-                  href={`/admin/shoot/${shoot._id}`}
-                  draggable={false}
-                  className="group block outline-none focus-visible:ring-1 focus-visible:ring-ivory/60 rounded-[3px]"
-                >
-                  <div
-                    className={`admin-card-cover relative aspect-[4/5] overflow-hidden rounded-[3px] bg-white/[0.05] ${
-                      draft ? "outline outline-1 -outline-offset-1 outline-dashed outline-ivory/30" : ""
-                    }`}
-                  >
-                    {cover?.type === "image" && (
-                      <img
-                        src={cover.url ?? ""}
-                        alt=""
-                        draggable={false}
-                        loading={i < 8 ? "eager" : "lazy"}
-                        className={`h-full w-full object-cover transition-[transform,opacity] duration-700 ease-out group-hover:scale-[1.04] ${
-                          draft ? "opacity-55" : ""
-                        }`}
-                      />
-                    )}
-                    {cover?.type === "video" && (
-                      <video
-                        src={cover.url ? `${cover.url}#t=0.1` : undefined}
-                        muted
-                        playsInline
-                        preload="metadata"
-                        className={`pointer-events-none h-full w-full object-cover ${draft ? "opacity-55" : ""}`}
-                      />
-                    )}
-                    {empty && (
-                      <span className="absolute inset-0 flex flex-col items-center justify-center gap-2 border border-dashed border-white/10 text-white/30">
-                        <PlusIcon size={18} />
-                        <span className="text-[10px] uppercase tracking-[0.25em]">Ajouter des photos</span>
-                      </span>
-                    )}
-                    <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/50 via-black/0 to-black/0" />
-                    <span className="absolute top-2 left-2.5 font-display italic text-[15px] text-white/80">
-                      {String(i + 1).padStart(2, "0")}
-                    </span>
-                    {cover?.type === "video" && !draft && (
-                      <span className="absolute top-2 right-2 flex h-5 w-5 items-center justify-center rounded-full bg-black/60 text-white">
-                        <PlayIcon size={10} />
-                      </span>
-                    )}
-                    {draft ? (
-                      <span className="absolute top-2 right-2 rounded-full border border-ivory/50 bg-black/70 px-2 py-[3px] text-[9px] uppercase tracking-[0.18em] text-ivory backdrop-blur-sm">
-                        Brouillon
-                      </span>
-                    ) : (
-                      empty && (
-                        <span className="absolute top-2 right-2 flex items-center gap-1 rounded-full bg-ember/90 px-2 py-[3px] text-[9px] uppercase tracking-[0.18em] text-white">
-                          <EyeOffIcon size={10} /> Invisible
-                        </span>
-                      )
-                    )}
-                  </div>
-                  <h2
-                    className={`mt-3 font-display text-[19px] sm:text-[22px] leading-tight line-clamp-2 ${
-                      shoot.title ? "text-ivory" : "italic text-white/35"
-                    }`}
-                  >
-                    {shoot.title || "Sans titre"}
-                  </h2>
-                  <p className="mt-1 text-[10px] uppercase tracking-[0.2em] text-white/40">{countLabel(shoot.items)}</p>
-                </Link>
-              </SortableItem>
-            );
-          })}
+          {ordered.map((shoot, i) => (
+            <SortableItem key={shoot._id} id={shoot._id} label={`${shoot.title || "Sans titre"}, position ${i + 1}`}>
+              {card(shoot, i)}
+            </SortableItem>
+          ))}
         </SortableGrid>
       )}
 
