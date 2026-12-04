@@ -7,8 +7,6 @@ export const metadata: Metadata = {
   description: "Mentions légales et politique de confidentialité du portfolio de Théo Hamel",
 };
 
-// Les passages entre crochets sont à compléter avec les informations de Théo
-// avant la mise en ligne de cette page.
 const CONTACT = "hamelthe@icloud.com";
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
@@ -30,9 +28,9 @@ export default function MentionsLegales() {
 
           <Section title="Éditeur du site">
             <p>
-              Carré Croix, [forme juridique : SAS ?] au capital de [montant] €
+              Carré Croix, SAS au capital de 1 500 €
               <br />
-              RCS Caen 939 863 882
+              RCS Caen 939 863 882 · TVA intracommunautaire FR23939863882
               <br />
               Siège : 28 rue de l&apos;Église, Cesny-Bois-Halbout, 14220 Cesny-les-Sources
               <br />
@@ -46,10 +44,10 @@ export default function MentionsLegales() {
 
           <Section title="Hébergement">
             <p>
-              Site hébergé par Vercel Inc., [adresse à confirmer], États-Unis.
+              Site hébergé par Vercel Inc., 440 N Barranca Avenue #4133, Covina, CA 91723, États-Unis.
               <br />
-              Base de données et fichiers hébergés par Convex, Inc., [adresse à confirmer], [pays et région de
-              stockage à confirmer].
+              Base de données et fichiers hébergés par Convex Systems, Inc., 548 Market St, PMB 73135, San
+              Francisco, CA 94104, États-Unis (données stockées au Canada).
             </p>
           </Section>
 
@@ -78,8 +76,8 @@ export default function MentionsLegales() {
               : la demande sera traitée rapidement. Vous pouvez aussi adresser une réclamation à la CNIL (cnil.fr).
             </p>
             <p>
-              Les hébergeurs pouvant être situés hors de l&apos;Union européenne, certaines données peuvent y être
-              stockées, dans le cadre de leurs garanties contractuelles.
+              Les hébergeurs sont situés hors de l&apos;Union européenne (États-Unis, données stockées au Canada) :
+              ces transferts sont encadrés par leurs garanties contractuelles.
             </p>
           </Section>
 
