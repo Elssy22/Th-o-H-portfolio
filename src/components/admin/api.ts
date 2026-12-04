@@ -33,6 +33,8 @@ export const adminApi = {
     send("/api/admin/shoots", "PATCH", { id, published }),
   updateShoot: (id: Id<"shoots">, fields: Partial<ShootFields>) =>
     send("/api/admin/shoots", "PATCH", { id, ...fields }),
+  schedule: (id: Id<"shoots">, publishAt: number) => send("/api/admin/schedule", "POST", { id, publishAt }),
+  unschedule: (id: Id<"shoots">) => send("/api/admin/schedule", "DELETE", { id }),
   addTag: (name: string) => send<{ ok: true; name: string }>("/api/admin/tags", "POST", { name }),
   removeTag: (name: string) => send("/api/admin/tags", "DELETE", { name }),
   deleteShoot: (id: Id<"shoots">) => send("/api/admin/shoots", "DELETE", { id }),

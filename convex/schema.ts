@@ -15,6 +15,9 @@ export default defineSchema({
     description: v.optional(v.string()),
     credits: v.optional(v.array(v.object({ role: v.string(), name: v.string() }))),
     tags: v.optional(v.array(v.string())),
+    // Publication programmée : date prévue (ms) et tâche Convex qui s'en charge
+    publishAt: v.optional(v.number()),
+    publishJobId: v.optional(v.id("_scheduled_functions")),
     order: v.number(),
     createdAt: v.number(),
   }).index("by_order", ["order"]),

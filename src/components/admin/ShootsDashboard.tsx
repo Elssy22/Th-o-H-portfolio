@@ -12,8 +12,10 @@ import { countLabel } from "./labels";
 import { SortableGrid, SortableItem } from "./Sortable";
 import { errorMessage, useAdminUI } from "./ui";
 import { useAdminShoots, type AdminShoot } from "./useShoots";
+import { statusOf, type StatusKind } from "./ShootStatus";
+import { scheduleLabel } from "./labels";
 
-type StatusFilter = "all" | "published" | "draft";
+type StatusFilter = "all" | StatusKind;
 
 function FilterChip({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
@@ -75,7 +77,7 @@ export default function ShootsDashboard() {
   const filtering = status !== "all" || tag !== null;
   const shown = ordered.filter(
     (s) =>
-      (status === "all" || (status === "published" ? s.published : !s.published)) &&
+      (status === "all" || statusOf(s).kind === status) &&
       (tag === null || s.tags.includes(tag))
   );
   // Seuls les tags réellement utilisés servent de filtre, dans l'ordre de la liste
@@ -86,14 +88,18 @@ export default function ShootsDashboard() {
   const items = ordered.flatMap((s) => s.items);
   const videos = items.filter((i) => i.type === "video").length;
   const photos = items.length - videos;
-  const drafts = ordered.filter((s) => !s.published).length;
+  const count = (kind: StatusKind) => ordered.filter((s) => statusOf(s).kind === kind).length;
+  const drafts = count("draft");
+  const scheduled = count("scheduled");
   // En ligne mais sans photo : le site ne peut pas l'afficher
   const hidden = ordered.filter((s) => s.published && s.items.length === 0).length;
 
   function card(shoot: AdminShoot, i: number) {
     const cover = shoot.items[0];
     const empty = shoot.items.length === 0;
+    // Brouillon ou programmé : pas encore sur le site
     const draft = !shoot.published;
+    const publishAt = statusOf(shoot).publishAt;
     return (
       <Link
         href={`/admin/shoot/${shoot._id}`}
@@ -102,7 +108,11 @@ export default function ShootsDashboard() {
       >
         <div
           className={`admin-card-cover relative aspect-[4/5] overflow-hidden rounded-[3px] bg-white/[0.05] ${
-            draft ? "outline outline-1 -outline-offset-1 outline-dashed outline-ivory/30" : ""
+            publishAt
+              ? "outline outline-1 -outline-offset-1 outline-dashed outline-[#d8b46a]/60"
+              : draft
+                ? "outline outline-1 -outline-offset-1 outline-dashed outline-ivory/30"
+                : ""
           }`}
         >
           {cover?.type === "image" && (
@@ -140,7 +150,11 @@ export default function ShootsDashboard() {
               <PlayIcon size={10} />
             </span>
           )}
-          {draft ? (
+          {publishAt ? (
+            <span className="absolute top-2 right-2 rounded-full border border-[#d8b46a]/70 bg-black/70 px-2 py-[3px] text-[9px] uppercase tracking-[0.18em] text-[#d8b46a] backdrop-blur-sm">
+              Programmé · {scheduleLabel(publishAt, false)}
+            </span>
+          ) : draft ? (
             <span className="absolute top-2 right-2 rounded-full border border-ivory/50 bg-black/70 px-2 py-[3px] text-[9px] uppercase tracking-[0.18em] text-ivory backdrop-blur-sm">
               Brouillon
             </span>
@@ -176,6 +190,7 @@ export default function ShootsDashboard() {
               ? "Chargement…"
               : [
                   `${ordered.length} shoot${ordered.length > 1 ? "s" : ""}`,
+                  scheduled > 0 && `${scheduled} programmé${scheduled > 1 ? "s" : ""}`,
                   drafts > 0 && `${drafts} brouillon${drafts > 1 ? "s" : ""}`,
                   `${photos} photo${photos > 1 ? "s" : ""}`,
                   `${videos} vidéo${videos > 1 ? "s" : ""}`,
@@ -199,8 +214,13 @@ export default function ShootsDashboard() {
           <div className="-mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0">
             <FilterChip on={status === "all"} onClick={() => setStatus("all")}>Tous</FilterChip>
             <FilterChip on={status === "published"} onClick={() => setStatus("published")}>
-              En ligne · {ordered.length - drafts}
+              En ligne · {count("published")}
             </FilterChip>
+            {scheduled > 0 && (
+              <FilterChip on={status === "scheduled"} onClick={() => setStatus("scheduled")}>
+                Programmés · {scheduled}
+              </FilterChip>
+            )}
             <FilterChip on={status === "draft"} onClick={() => setStatus("draft")}>
               Brouillons · {drafts}
             </FilterChip>

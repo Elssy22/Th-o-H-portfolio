@@ -1,4 +1,5 @@
-import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
+import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
+import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { v } from "convex/values";
 import { isValidReadToken } from "./lib/readToken";
@@ -40,10 +41,37 @@ async function withItems(ctx: QueryCtx, shoots: Doc<"shoots">[]) {
         description: shoot.description ?? "",
         credits: shoot.credits ?? [],
         tags: shoot.tags ?? [],
+        publishAt: shoot.publishAt ?? null,
         items: resolvedItems,
       };
     })
   );
+}
+
+// Annule la publication programmée d'un shoot, s'il y en a une
+async function clearSchedule(ctx: MutationCtx, shoot: Doc<"shoots">) {
+  if (shoot.publishJobId) {
+    try {
+      await ctx.scheduler.cancel(shoot.publishJobId);
+    } catch {
+      // tâche déjà exécutée ou annulée
+    }
+  }
+  return { publishAt: undefined, publishJobId: undefined };
+}
+
+// Place le shoot en tête du site
+async function topOrder(ctx: MutationCtx) {
+  const first = await ctx.db.query("shoots").withIndex("by_order").order("asc").first();
+  return (first?.order ?? 0) - 1;
+}
+
+async function hasMedia(ctx: MutationCtx, id: Id<"shoots">) {
+  const item = await ctx.db
+    .query("items")
+    .withIndex("by_shoot", (q) => q.eq("shootId", id))
+    .first();
+  return item !== null;
 }
 
 // Site public : les brouillons ne sortent jamais de Convex
@@ -122,11 +150,10 @@ export const update = mutation({
     if (patch.tags) patch.tags = [...new Set(patch.tags)];
     if (published !== undefined) {
       patch.published = published;
+      // Publier ou repasser en brouillon à la main remplace une éventuelle programmation
+      Object.assign(patch, await clearSchedule(ctx, shoot));
       // Un brouillon qui passe en ligne arrive en tête du site : c'est le travail le plus récent
-      if (published && !isPublished(shoot)) {
-        const first = await ctx.db.query("shoots").withIndex("by_order").order("asc").first();
-        patch.order = (first?.order ?? 0) - 1;
-      }
+      if (published && !isPublished(shoot)) patch.order = await topOrder(ctx);
     }
     await ctx.db.patch(id, patch);
   },
@@ -158,10 +185,53 @@ async function deleteStorageIfUnused(
   }
 }
 
+// Programme la mise en ligne d'un brouillon (remplace une programmation existante)
+export const schedule = mutation({
+  args: { token: v.string(), id: v.id("shoots"), publishAt: v.number() },
+  handler: async (ctx, { token, id, publishAt }) => {
+    checkAdmin(token);
+    const shoot = await ctx.db.get(id);
+    if (!shoot) throw new Error("Not found");
+    if (!(await hasMedia(ctx, id))) throw new Error("Pas de photo");
+    if (publishAt < Date.now() + 30_000) throw new Error("Date passée");
+    await clearSchedule(ctx, shoot);
+    const publishJobId = await ctx.scheduler.runAt(publishAt, internal.shoots.publishScheduled, { id });
+    await ctx.db.patch(id, { published: false, publishAt, publishJobId });
+  },
+});
+
+export const unschedule = mutation({
+  args: { token: v.string(), id: v.id("shoots") },
+  handler: async (ctx, { token, id }) => {
+    checkAdmin(token);
+    const shoot = await ctx.db.get(id);
+    if (!shoot) return;
+    await ctx.db.patch(id, await clearSchedule(ctx, shoot));
+  },
+});
+
+// Exécutée par Convex à l'heure prévue
+export const publishScheduled = internalMutation({
+  args: { id: v.id("shoots") },
+  handler: async (ctx, { id }) => {
+    const shoot = await ctx.db.get(id);
+    if (!shoot || shoot.publishAt === undefined) return;
+    const done = { publishAt: undefined, publishJobId: undefined };
+    // Toutes les photos ont été retirées entre-temps : on ne publie pas un shoot vide
+    if (!(await hasMedia(ctx, id))) {
+      await ctx.db.patch(id, done);
+      return;
+    }
+    await ctx.db.patch(id, { ...done, published: true, order: await topOrder(ctx) });
+  },
+});
+
 export const remove = mutation({
   args: { token: v.string(), id: v.id("shoots") },
   handler: async (ctx, { token, id }) => {
     checkAdmin(token);
+    const shoot = await ctx.db.get(id);
+    if (shoot) await clearSchedule(ctx, shoot);
     const items = await ctx.db
       .query("items")
       .withIndex("by_shoot", (q) => q.eq("shootId", id))
