@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "convex/react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api } from "../../../convex/_generated/api";
 import { adminApi, type Credit, type ShootFields } from "./api";
 import { PlusIcon } from "./icons";
@@ -175,6 +175,12 @@ function Tags({ selected, onChange }: { selected: string[]; onChange: (next: str
   const [adding, setAdding] = useState(false);
   const [draft, setDraft] = useState("");
   const [managing, setManaging] = useState(false);
+  // Sélection à jour même pendant l'enregistrement d'un nouveau tag : un tag
+  // coché entre-temps ne doit pas être décoché quand la réponse arrive
+  const selectedRef = useRef(selected);
+  useEffect(() => {
+    selectedRef.current = selected;
+  }, [selected]);
 
   // Un tag ne peut quitter la liste que s'il ne sert à aucun shoot
   const used = new Set((shoots ?? []).flatMap((s) => s.tags));
@@ -192,7 +198,8 @@ function Tags({ selected, onChange }: { selected: string[]; onChange: (next: str
     if (!name) return;
     try {
       const { name: saved } = await adminApi.addTag(name);
-      if (!selected.includes(saved)) onChange([...selected, saved]);
+      const current = selectedRef.current;
+      if (!current.includes(saved)) onChange([...current, saved]);
     } catch (e) {
       toast(errorMessage(e, "Le tag n'a pas pu être créé"), "error");
     }
@@ -203,7 +210,7 @@ function Tags({ selected, onChange }: { selected: string[]; onChange: (next: str
       await adminApi.removeTag(name);
       toast(`Tag « ${name} » supprimé`);
     } catch (e) {
-      toast(errorMessage(e, "Ce tag sert encore à un shoot"), "error");
+      toast(errorMessage(e, "Ce tag ne peut pas être supprimé (il sert encore, ou c'est le dernier)"), "error");
     }
   }
 
@@ -221,7 +228,7 @@ function Tags({ selected, onChange }: { selected: string[]; onChange: (next: str
       </div>
       {managing && (
         <p className="mt-2 text-[11px] text-white/35">
-          Seuls les tags qui ne servent à aucun shoot peuvent être supprimés.
+          Seuls les tags qui ne servent à aucun shoot peuvent être supprimés. La liste garde au moins un tag.
         </p>
       )}
       <div className="mt-3 flex flex-wrap gap-2">
@@ -229,7 +236,7 @@ function Tags({ selected, onChange }: { selected: string[]; onChange: (next: str
         {all.map((name) => {
           const on = selected.includes(name);
           if (managing) {
-            const removable = !used.has(name) && !on;
+            const removable = !used.has(name) && !on && (tags ?? []).length > 1;
             return (
               <span key={name} className={`${chip} border-white/12 text-white/55`}>
                 {name}

@@ -72,8 +72,12 @@ export default function ShootsDashboard() {
     toast("Le nouvel ordre n'a pas pu être enregistré", "error")
   );
 
-  const [status, setStatus] = useState<StatusFilter>("all");
+  const [chosenStatus, setStatus] = useState<StatusFilter>("all");
   const [tag, setTag] = useState<string | null>(null);
+  // Le dernier shoot programmé vient de passer en ligne : la pastille
+  // « Programmés » disparaît, on revient donc d'office sur « Tous »
+  const noneScheduled = !ordered.some((s) => statusOf(s).kind === "scheduled");
+  const status: StatusFilter = chosenStatus === "scheduled" && noneScheduled ? "all" : chosenStatus;
   const filtering = status !== "all" || tag !== null;
   const shown = ordered.filter(
     (s) =>

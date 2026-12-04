@@ -65,6 +65,11 @@ export const remove = mutation({
     }
     await materialize(ctx);
     const rows = await ctx.db.query("tags").collect();
+    // Une liste vide serait lue comme « jamais personnalisée » et les tags
+    // par défaut reviendraient : on garde donc toujours au moins un tag
+    if (rows.filter((r) => r.name !== name).length === 0) {
+      throw new Error("Dernier tag");
+    }
     for (const row of rows) {
       if (row.name === name) await ctx.db.delete(row._id);
     }

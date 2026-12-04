@@ -126,7 +126,9 @@ export default function Home() {
   const activeTag = tag !== null && used.has(tag) ? tag : null;
   const visibleShoots = activeTag ? withMedia.filter((s) => tagsOf(s).includes(activeTag)) : withMedia;
 
-  const [activeShoot, setActiveShoot] = useState<number | null>(null);
+  // On retient l'identifiant du shoot ouvert, pas sa place : si un shoot passe
+  // en ligne en tête pendant la visite, la visionneuse reste sur le bon shoot
+  const [activeShoot, setActiveShoot] = useState<string | null>(null);
   const [activePhoto, setActivePhoto] = useState(0);
   const [closing, setClosing] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
@@ -134,13 +136,16 @@ export default function Home() {
 
   const refs = useRevealOnScroll(`${activeTag ?? ""}:${visibleShoots.length}`);
   const currentLayout = LAYOUTS.find((l) => l.key === layout) ?? LAYOUTS[1];
-  const openShoot = activeShoot !== null ? visibleShoots[activeShoot] : null;
+  // Introuvable (shoot retiré entre-temps) : la visionneuse se ferme d'elle-même
+  const openShoot = activeShoot !== null ? (withMedia.find((s) => s._id === activeShoot) ?? null) : null;
+  // Borne la photo affichée si le shoot a perdu des photos entre-temps
+  const photo = openShoot ? Math.min(activePhoto, openShoot.items.length - 1) : 0;
 
   function openAt(i: number) {
     setClosing(false);
     setInfoOpen(false);
     setActivePhoto(0);
-    setActiveShoot(i);
+    setActiveShoot(visibleShoots[i]?._id ?? null);
   }
 
   function closeLightbox() {
@@ -154,13 +159,13 @@ export default function Home() {
   function nextPhoto(e?: React.MouseEvent) {
     e?.stopPropagation();
     if (!openShoot) return;
-    setActivePhoto((p) => (p + 1) % openShoot.items.length);
+    setActivePhoto((photo + 1) % openShoot.items.length);
   }
 
   function prevPhoto(e?: React.MouseEvent) {
     e?.stopPropagation();
     if (!openShoot) return;
-    setActivePhoto((p) => (p - 1 + openShoot.items.length) % openShoot.items.length);
+    setActivePhoto((photo - 1 + openShoot.items.length) % openShoot.items.length);
   }
 
   useEffect(() => {
@@ -177,7 +182,7 @@ export default function Home() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [openShoot, infoOpen]);
+  }, [openShoot, infoOpen, photo]);
 
   const openMeta = openShoot ? shootMeta(openShoot) : "";
   // ?? : tolère une base Convex pas encore à jour (aperçus de branche)
@@ -306,9 +311,9 @@ export default function Home() {
             </button>
           )}
 
-          {openShoot.items[activePhoto].type === "image" ? (
+          {openShoot.items[photo].type === "image" ? (
             <img
-              src={openShoot.items[activePhoto].url ?? ""}
+              src={openShoot.items[photo].url ?? ""}
               alt=""
               draggable={false}
               className={`lightbox-media ${openMeta || hasDetails ? "max-h-[72vh]" : "max-h-[80vh]"} max-w-full object-contain ${closing ? "" : "is-open"}`}
@@ -317,7 +322,7 @@ export default function Home() {
             />
           ) : (
             <video
-              src={openShoot.items[activePhoto].url ?? ""}
+              src={openShoot.items[photo].url ?? ""}
               controls
               controlsList="nodownload"
               disablePictureInPicture
@@ -422,7 +427,7 @@ export default function Home() {
               className={`absolute top-4 right-4 text-xs text-white/50 ${infoOpen ? "md:right-[400px]" : ""}`}
               onClick={(e) => e.stopPropagation()}
             >
-              {activePhoto + 1} / {openShoot.items.length}
+              {photo + 1} / {openShoot.items.length}
             </div>
           )}
         </div>
