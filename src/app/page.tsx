@@ -47,7 +47,18 @@ function LayoutIcon({ kind }: { kind: string }) {
 // visible à l'écran, et se décharge en la quittant. Évite de télécharger
 // toutes les vidéos de la grille dès l'arrivée sur la page (coût de bande
 // passante), tout en gardant l'autoplay pour celles qu'on regarde vraiment.
-function CoverVideo({ src, className }: { src: string; className: string }) {
+// Textes alternatifs (lecteurs d'écran, référencement) tirés du titre et des infos du shoot
+type AltSource = { title: string; location?: string; shotOn?: string; items: unknown[] };
+function coverAlt(shoot: AltSource) {
+  const meta = shootMeta(shoot);
+  return [shoot.title || "Shoot photo", meta].filter(Boolean).join(" · ");
+}
+function mediaAlt(shoot: AltSource, index: number) {
+  const n = shoot.items.length;
+  return `${shoot.title || "Shoot photo"}${n > 1 ? ` · ${index + 1} sur ${n}` : ""}`;
+}
+
+function CoverVideo({ src, className, label }: { src: string; className: string; label: string }) {
   const ref = useRef<HTMLVideoElement>(null);
   const [inView, setInView] = useState(false);
 
@@ -65,6 +76,7 @@ function CoverVideo({ src, className }: { src: string; className: string }) {
   return (
     <video
       ref={ref}
+      aria-label={label}
       src={inView ? src : undefined}
       muted
       loop
@@ -251,12 +263,12 @@ export default function Home() {
                 {cover.type === "image" ? (
                   <img
                     src={cover.url ?? ""}
-                    alt=""
+                    alt={coverAlt(shoot)}
                     draggable={false}
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                   />
                 ) : (
-                  <CoverVideo src={cover.url ?? ""} className="w-full h-full object-cover" />
+                  <CoverVideo src={cover.url ?? ""} label={coverAlt(shoot)} className="w-full h-full object-cover" />
                 )}
                 {(shoot.title || shoot.summary) && (
                   <div className="absolute inset-0 bg-black/0 group-hover:bg-black/55 transition-colors duration-300 flex items-center justify-center">
@@ -314,7 +326,7 @@ export default function Home() {
           {openShoot.items[photo].type === "image" ? (
             <img
               src={openShoot.items[photo].url ?? ""}
-              alt=""
+              alt={mediaAlt(openShoot, photo)}
               draggable={false}
               className={`lightbox-media ${openMeta || hasDetails ? "max-h-[72vh]" : "max-h-[80vh]"} max-w-full object-contain ${closing ? "" : "is-open"}`}
               onClick={(e) => e.stopPropagation()}
@@ -323,6 +335,7 @@ export default function Home() {
           ) : (
             <video
               src={openShoot.items[photo].url ?? ""}
+              aria-label={mediaAlt(openShoot, photo)}
               controls
               controlsList="nodownload"
               disablePictureInPicture

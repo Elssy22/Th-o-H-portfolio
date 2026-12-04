@@ -67,7 +67,7 @@ function NewShootButton({ className }: { className?: string }) {
 
 export default function ShootsDashboard() {
   const shoots = useAdminShoots();
-  const { toast } = useAdminUI();
+  const { toast, confirm } = useAdminUI();
   const { ordered, move } = useOptimisticOrder(shoots ?? [], adminApi.reorderShoots, () =>
     toast("Le nouvel ordre n'a pas pu être enregistré", "error")
   );
@@ -97,6 +97,21 @@ export default function ShootsDashboard() {
   const scheduled = count("scheduled");
   // En ligne mais sans photo : le site ne peut pas l'afficher
   const hidden = ordered.filter((s) => s.published && s.items.length === 0).length;
+
+  // Téléphone perdu, ordinateur partagé : coupe toutes les sessions ouvertes
+  async function logoutEverywhere() {
+    const ok = await confirm({
+      title: "Déconnecter tous les appareils ?",
+      body: "Toutes les sessions ouvertes du back office seront fermées, celle-ci comprise. Il faudra ressaisir le code d'accès.",
+      confirmLabel: "Tout déconnecter",
+    });
+    if (!ok) return;
+    try {
+      await adminApi.logout(true);
+    } finally {
+      window.location.reload();
+    }
+  }
 
   function card(shoot: AdminShoot, i: number) {
     const cover = shoot.items[0];
@@ -307,6 +322,11 @@ export default function ShootsDashboard() {
       )}
 
       <p className="mt-14 text-center text-[11px] text-white/25">Les shoots en ligne sont mis à jour instantanément sur le site. Les brouillons ne sont visibles qu&apos;ici.</p>
+      <p className="mt-3 mb-24 text-center text-[11px] sm:mb-0">
+        <button type="button" onClick={logoutEverywhere} className="admin-link text-white/30 hover:text-ivory">
+          Déconnecter tous les appareils
+        </button>
+      </p>
 
       {/* Sur téléphone, le bouton de création reste sous le pouce */}
       <div className="fixed inset-x-0 bottom-0 z-30 bg-gradient-to-t from-black via-black/80 to-transparent px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-8 sm:hidden">

@@ -1,5 +1,6 @@
 import { mutation } from "./_generated/server";
 import { v } from "convex/values";
+import { trashItem } from "./trash";
 
 function checkAdmin(token: string) {
   const secret = process.env.ADMIN_SECRET;
@@ -40,30 +41,14 @@ export const addToShoot = mutation({
   },
 });
 
+// La photo part à la corbeille : « Annuler » reste possible quelques secondes
 export const deleteItem = mutation({
   args: { token: v.string(), id: v.id("items") },
   handler: async (ctx, { token, id }) => {
     checkAdmin(token);
     const item = await ctx.db.get(id);
-    if (!item) return;
-    await ctx.db.delete(id);
-
-    // Le fichier n'est supprimé que si aucun autre item ne le référence
-    // encore. Protège contre un storageId partagé par erreur entre plusieurs
-    // items (cause du bug du 26/10 : supprimer un item cassait la photo d'un
-    // autre qui pointait vers le même fichier). On ne bloque jamais la
-    // suppression de la fiche pour autant.
-    const stillUsed = await ctx.db
-      .query("items")
-      .filter((q) => q.eq(q.field("storageId"), item.storageId))
-      .first();
-    if (!stillUsed) {
-      try {
-        await ctx.storage.delete(item.storageId);
-      } catch {
-        // fichier déjà absent : rien à faire
-      }
-    }
+    if (!item) return null;
+    return trashItem(ctx, item);
   },
 });
 

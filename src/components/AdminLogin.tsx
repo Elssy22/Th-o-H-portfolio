@@ -42,7 +42,8 @@ function CoverSlideshow() {
 
 export default function AdminLogin() {
   const [password, setPassword] = useState("");
-  const [error, setError] = useState(false);
+  // Message d'erreur affiché sous le champ ("" = aucun)
+  const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
   const fieldRef = useRef<HTMLDivElement>(null);
@@ -59,7 +60,7 @@ export default function AdminLogin() {
     e.preventDefault();
     if (!password || loading) return;
     setLoading(true);
-    setError(false);
+    setError("");
     try {
       const res = await fetch("/api/admin/login", {
         method: "POST",
@@ -71,10 +72,16 @@ export default function AdminLogin() {
         window.location.reload();
         return;
       }
+      if (res.status === 429) {
+        const { retryAfter } = await res.json().catch(() => ({ retryAfter: 900 }));
+        const minutes = Math.max(1, Math.ceil(Number(retryAfter) / 60));
+        setError(`Trop d'essais. Réessaie dans ${minutes} min.`);
+      } else {
+        setError("Code incorrect, réessaie.");
+      }
     } catch {
-      // réseau indisponible : traité comme un échec
+      setError("Connexion impossible, vérifie ton réseau.");
     }
-    setError(true);
     setLoading(false);
     shake();
   }
@@ -126,7 +133,7 @@ export default function AdminLogin() {
                 value={password}
                 onChange={(e) => {
                   setPassword(e.target.value);
-                  setError(false);
+                  setError("");
                 }}
                 autoFocus
                 autoComplete="current-password"
@@ -156,7 +163,7 @@ export default function AdminLogin() {
               }`}
               aria-live="polite"
             >
-              Code incorrect, réessaie.
+              {error || "\u00a0"}
             </p>
           </div>
         </form>

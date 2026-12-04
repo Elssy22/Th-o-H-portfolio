@@ -8,10 +8,13 @@
  * @module
  */
 
+import type * as auth from "../auth.js";
 import type * as items from "../items.js";
+import type * as lib_admin from "../lib/admin.js";
 import type * as lib_readToken from "../lib/readToken.js";
 import type * as shoots from "../shoots.js";
 import type * as tags from "../tags.js";
+import type * as trash from "../trash.js";
 
 import type {
   ApiFromModules,
@@ -20,10 +23,13 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  auth: typeof auth;
   items: typeof items;
+  "lib/admin": typeof lib_admin;
   "lib/readToken": typeof lib_readToken;
   shoots: typeof shoots;
   tags: typeof tags;
+  trash: typeof trash;
 }>;
 
 /**

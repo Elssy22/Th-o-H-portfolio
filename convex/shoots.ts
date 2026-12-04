@@ -3,6 +3,7 @@ import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { v } from "convex/values";
 import { isValidReadToken } from "./lib/readToken";
+import { trashShoot } from "./trash";
 
 function checkAdmin(token: string) {
   const secret = process.env.ADMIN_SECRET;
@@ -159,32 +160,6 @@ export const update = mutation({
   },
 });
 
-// Supprime le fichier en stockage UNIQUEMENT s'il n'est référencé par aucun
-// autre item encore existant. Évite de casser un fichier partagé par erreur
-// (cause du bug du 26/10 : des items de démo pointaient tous vers le même
-// fichier, et en supprimer un cassait les autres).
-async function deleteStorageIfUnused(
-  ctx: MutationCtx,
-  storageId: string,
-  excludeItemId?: Id<"items">
-) {
-  const stillUsed = await ctx.db
-    .query("items")
-    .filter((q) =>
-      excludeItemId
-        ? q.and(q.eq(q.field("storageId"), storageId), q.neq(q.field("_id"), excludeItemId))
-        : q.eq(q.field("storageId"), storageId)
-    )
-    .first();
-  if (stillUsed) return;
-  try {
-    // storageId est stocké en string dans le schéma : on le type comme Id de fichier
-    await ctx.storage.delete(storageId as Id<"_storage">);
-  } catch {
-    // déjà absent, rien à faire
-  }
-}
-
 // Programme la mise en ligne d'un brouillon (remplace une programmation existante)
 export const schedule = mutation({
   args: { token: v.string(), id: v.id("shoots"), publishAt: v.number() },
@@ -226,21 +201,14 @@ export const publishScheduled = internalMutation({
   },
 });
 
+// Le shoot part à la corbeille : « Annuler » reste possible quelques secondes
 export const remove = mutation({
   args: { token: v.string(), id: v.id("shoots") },
   handler: async (ctx, { token, id }) => {
     checkAdmin(token);
     const shoot = await ctx.db.get(id);
-    if (shoot) await clearSchedule(ctx, shoot);
-    const items = await ctx.db
-      .query("items")
-      .withIndex("by_shoot", (q) => q.eq("shootId", id))
-      .collect();
-    for (const item of items) {
-      await ctx.db.delete(item._id);
-      await deleteStorageIfUnused(ctx, item.storageId, item._id);
-    }
-    await ctx.db.delete(id);
+    if (!shoot) return null;
+    return trashShoot(ctx, shoot);
   },
 });
 

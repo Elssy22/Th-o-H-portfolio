@@ -3,12 +3,16 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { CheckIcon } from "./icons";
 
-type Toast = { id: number; message: string; tone: "default" | "error" };
+type ToastAction = { label: string; onClick: () => void };
+type Toast = { id: number; message: string; tone: "default" | "error"; action?: ToastAction };
+// Durée d'affichage d'un toast avec bouton (« Annuler ») : bien en dessous du
+// délai de suppression définitive côté Convex (30 s)
+const ACTION_TOAST_MS = 8000;
 type ConfirmOptions = { title: string; body?: string; confirmLabel?: string };
 type PendingConfirm = ConfirmOptions & { resolve: (ok: boolean) => void };
 
 const UIContext = createContext<{
-  toast: (message: string, tone?: Toast["tone"]) => void;
+  toast: (message: string, tone?: Toast["tone"], action?: ToastAction) => void;
   confirm: (options: ConfirmOptions) => Promise<boolean>;
 } | null>(null);
 
@@ -30,11 +34,16 @@ export function AdminUIProvider({ children }: { children: React.ReactNode }) {
   const [pending, setPending] = useState<PendingConfirm | null>(null);
   const nextId = useRef(0);
 
-  const toast = useCallback((message: string, tone: Toast["tone"] = "default") => {
-    const id = ++nextId.current;
-    setToasts((t) => [...t.slice(-2), { id, message, tone }]);
-    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), tone === "error" ? 5000 : 2600);
-  }, []);
+  const dismiss = useCallback((id: number) => setToasts((t) => t.filter((x) => x.id !== id)), []);
+
+  const toast = useCallback(
+    (message: string, tone: Toast["tone"] = "default", action?: ToastAction) => {
+      const id = ++nextId.current;
+      setToasts((t) => [...t.slice(-2), { id, message, tone, action }]);
+      setTimeout(() => dismiss(id), action ? ACTION_TOAST_MS : tone === "error" ? 5000 : 2600);
+    },
+    [dismiss]
+  );
 
   const confirm = useCallback(
     (options: ConfirmOptions) => new Promise<boolean>((resolve) => setPending({ ...options, resolve })),
@@ -71,7 +80,19 @@ export function AdminUIProvider({ children }: { children: React.ReactNode }) {
             ) : (
               <CheckIcon size={13} className="shrink-0 text-ivory/70" />
             )}
-            {t.message}
+            <span className="flex-1">{t.message}</span>
+            {t.action && (
+              <button
+                type="button"
+                onClick={() => {
+                  dismiss(t.id);
+                  t.action?.onClick();
+                }}
+                className="-mr-2 shrink-0 rounded-full border border-white/20 px-3 py-1 text-[11px] uppercase tracking-[0.18em] text-ivory transition-colors hover:border-ivory hover:bg-ivory hover:text-black"
+              >
+                {t.action.label}
+              </button>
+            )}
           </div>
         ))}
       </div>

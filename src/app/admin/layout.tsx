@@ -22,7 +22,7 @@ const cormorant = Cormorant_Garamond({
 // le formulaire de connexion à la place de la page demandée.
 export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
   const cookieStore = await cookies();
-  const loggedIn = isValidSession(cookieStore.get(SESSION_COOKIE)?.value);
+  const loggedIn = await isValidSession(cookieStore.get(SESSION_COOKIE)?.value);
 
   return (
     <div className={`${cormorant.variable} admin-grain flex flex-1 flex-col bg-[#050505] selection:bg-ivory selection:text-black`}>

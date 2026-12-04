@@ -59,9 +59,10 @@ export async function DELETE(req: NextRequest) {
   }
   const { id } = await req.json();
   const convex = getConvexServerClient();
-  await convex.mutation(api.shoots.remove, {
+  // trashId : à renvoyer à /api/admin/restore pour annuler
+  const trashId = await convex.mutation(api.shoots.remove, {
     token: process.env.ADMIN_SECRET as string,
     id: id as Id<"shoots">,
   });
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({ ok: true, trashId });
 }

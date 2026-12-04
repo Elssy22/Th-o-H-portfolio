@@ -162,12 +162,21 @@ export default function MediaGrid({
   async function deleteItem(item: MediaItem) {
     const ok = await confirm({
       title: item.type === "video" ? "Supprimer cette vidéo ?" : "Supprimer cette photo ?",
-      body: "Le fichier sera retiré du site et du stockage.",
+      body: "Le fichier sera retiré du site. Tu pourras annuler pendant quelques secondes.",
     });
     if (!ok) return;
+    const what = item.type === "video" ? "Vidéo" : "Photo";
     try {
-      await adminApi.deleteItem(item._id);
-      toast(item.type === "video" ? "Vidéo supprimée" : "Photo supprimée");
+      const { trashId } = await adminApi.deleteItem(item._id);
+      const undo = async (id: string) => {
+        try {
+          await adminApi.restore(id);
+          toast(`${what} restaurée`);
+        } catch (e) {
+          toast(errorMessage(e, "Trop tard : le fichier a déjà été supprimé"), "error");
+        }
+      };
+      toast(`${what} supprimée`, "default", trashId ? { label: "Annuler", onClick: () => undo(trashId) } : undefined);
     } catch (e) {
       toast(errorMessage(e, "La suppression a échoué"), "error");
     }

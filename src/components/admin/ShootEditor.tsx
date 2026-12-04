@@ -131,21 +131,30 @@ function Editor({ shoot, position, total, isNew }: { shoot: Shoot; position: num
     });
   }
 
+  async function undo(trashId: string) {
+    try {
+      await adminApi.restore(trashId);
+      toast("Shoot restauré");
+    } catch (e) {
+      toast(errorMessage(e, "Trop tard : le shoot a déjà été supprimé"), "error");
+    }
+  }
+
   async function deleteShoot() {
     const ok = await confirm({
       title: `Supprimer « ${meta.title || "Sans titre"} » ?`,
       body:
         shoot.items.length > 0
-          ? `Le shoot et ses ${shoot.items.length} fichier${shoot.items.length > 1 ? "s" : ""} seront définitivement supprimés du site.`
-          : "Le shoot sera définitivement supprimé.",
+          ? `Le shoot et ses ${shoot.items.length} fichier${shoot.items.length > 1 ? "s" : ""} seront retirés du site. Tu pourras annuler pendant quelques secondes.`
+          : "Le shoot sera supprimé. Tu pourras annuler pendant quelques secondes.",
       confirmLabel: "Supprimer le shoot",
     });
     if (!ok) return;
     meta.cancel();
     router.push("/admin");
     try {
-      await adminApi.deleteShoot(shoot._id);
-      toast("Shoot supprimé");
+      const { trashId } = await adminApi.deleteShoot(shoot._id);
+      toast("Shoot supprimé", "default", trashId ? { label: "Annuler", onClick: () => undo(trashId) } : undefined);
     } catch (e) {
       toast(errorMessage(e, "La suppression a échoué"), "error");
     }

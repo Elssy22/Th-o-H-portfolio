@@ -6,7 +6,7 @@ import { api } from "../../../../../convex/_generated/api";
 
 export async function GET(_req: NextRequest) {
   const cookieStore = await cookies();
-  if (!isValidSession(cookieStore.get(SESSION_COOKIE)?.value)) {
+  if (!(await isValidSession(cookieStore.get(SESSION_COOKIE)?.value))) {
     return NextResponse.json({ ok: false }, { status: 401 });
   }
   const convex = getConvexServerClient();

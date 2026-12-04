@@ -28,6 +28,31 @@ export default defineSchema({
     createdAt: v.number(),
   }),
 
+  // Corbeille de quelques secondes : un shoot ou une photo supprimés y
+  // patientent (fichiers compris) le temps que Théo puisse annuler
+  trash: defineTable({
+    kind: v.union(v.literal("shoot"), v.literal("item")),
+    payload: v.any(),
+    purgeJobId: v.optional(v.id("_scheduled_functions")),
+    createdAt: v.number(),
+  }),
+
+  // Sessions du back office : le cookie contient un jeton aléatoire,
+  // on n'en garde ici que l'empreinte (sha256). Supprimer une ligne déconnecte.
+  sessions: defineTable({
+    hash: v.string(),
+    createdAt: v.number(),
+    expiresAt: v.number(),
+  }).index("by_hash", ["hash"]),
+
+  // Tentatives de connexion ratées, par adresse IP (empreinte, jamais l'IP en clair)
+  loginAttempts: defineTable({
+    key: v.string(),
+    failures: v.number(),
+    windowStart: v.number(),
+    lockedUntil: v.optional(v.number()),
+  }).index("by_key", ["key"]),
+
   items: defineTable({
     shootId: v.optional(v.id("shoots")),
     storageId: v.string(),

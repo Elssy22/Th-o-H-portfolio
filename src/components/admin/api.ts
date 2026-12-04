@@ -37,11 +37,13 @@ export const adminApi = {
   unschedule: (id: Id<"shoots">) => send("/api/admin/schedule", "DELETE", { id }),
   addTag: (name: string) => send<{ ok: true; name: string }>("/api/admin/tags", "POST", { name }),
   removeTag: (name: string) => send("/api/admin/tags", "DELETE", { name }),
-  deleteShoot: (id: Id<"shoots">) => send("/api/admin/shoots", "DELETE", { id }),
+  deleteShoot: (id: Id<"shoots">) => send<{ ok: true; trashId: string | null }>("/api/admin/shoots", "DELETE", { id }),
+  // Annule une suppression (shoot ou photo) tant que le délai n'est pas écoulé
+  restore: (trashId: string) => send("/api/admin/restore", "POST", { trashId }),
   reorderShoots: (orderedIds: string[]) => send("/api/admin/shoots-reorder", "POST", { orderedIds }),
   reorderItems: (orderedIds: string[]) => send("/api/admin/reorder", "POST", { orderedIds }),
-  deleteItem: (id: Id<"items">) => send("/api/admin/items", "DELETE", { id }),
-  logout: () => send("/api/admin/logout", "POST"),
+  deleteItem: (id: Id<"items">) => send<{ ok: true; trashId: string | null }>("/api/admin/items", "DELETE", { id }),
+  logout: (everywhere = false) => send("/api/admin/logout", "POST", { everywhere }),
 };
 
 // Envoie un fichier dans le stockage Convex puis le rattache au shoot.

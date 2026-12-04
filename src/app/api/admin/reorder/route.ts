@@ -7,7 +7,7 @@ import type { Id } from "../../../../../convex/_generated/dataModel";
 
 export async function POST(req: NextRequest) {
   const cookieStore = await cookies();
-  if (!isValidSession(cookieStore.get(SESSION_COOKIE)?.value)) {
+  if (!(await isValidSession(cookieStore.get(SESSION_COOKIE)?.value))) {
     return NextResponse.json({ ok: false }, { status: 401 });
   }
   const { orderedIds } = await req.json();
