@@ -1,3 +1,4 @@
+import Link from "next/link";
 import Header from "@/components/Header";
 
 export default function Contact() {
@@ -13,6 +14,11 @@ export default function Contact() {
           >
             hamelthe@icloud.com
           </a>
+          <p className="mt-12 text-[11px] uppercase tracking-widest text-white/35">
+            <Link href="/mentions-legales" className="hover:text-white transition-colors">
+              Mentions légales
+            </Link>
+          </p>
         </div>
       </main>
     </>

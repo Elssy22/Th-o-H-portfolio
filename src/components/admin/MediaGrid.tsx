@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { adminApi, uploadMedia } from "./api";
-import { formatSize, prepareImage } from "./compress";
+import { UnreadableImageError, formatSize, prepareImage } from "./compress";
 import { useOptimisticOrder } from "./hooks";
 import { PlayIcon, PlusIcon, StarIcon, TrashIcon, UploadIcon } from "./icons";
 import { SortableGrid, SortableItem } from "./Sortable";
@@ -114,7 +114,12 @@ export default function MediaGrid({
           done++;
         } catch (e) {
           patchUpload(entry.key, { stage: "failed" });
-          toast(errorMessage(e, `Échec de l'envoi de ${entry.file.name}`), "error");
+          toast(
+            e instanceof UnreadableImageError
+              ? `${entry.file.name} : format non lu par le navigateur. Exporte-la en JPEG et renvoie-la.`
+              : errorMessage(e, `Échec de l'envoi de ${entry.file.name}`),
+            "error"
+          );
         }
       });
     }
@@ -137,6 +142,10 @@ export default function MediaGrid({
 
     const heavy = media.find((f) => f.type.startsWith("video/") && f.size > HEAVY_VIDEO);
     if (heavy) toast(`Vidéo lourde (${formatSize(heavy.size)}) : l'envoi peut prendre plusieurs minutes`);
+    // Les vidéos partent telles quelles : celles d'un téléphone peuvent contenir le lieu de tournage
+    if (media.some((f) => f.type.startsWith("video/"))) {
+      toast("Vidéo : pense à l'exporter sans la localisation (elle part telle quelle)");
+    }
 
     const entries: Upload[] = media.map((file) => ({
       key: ++nextKey.current,

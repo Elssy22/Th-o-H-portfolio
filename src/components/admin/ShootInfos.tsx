@@ -114,6 +114,10 @@ function Credits({
   return (
     <div className="mt-8">
       <p className={label}>Crédits</p>
+      <p className="mt-1.5 text-[11px] leading-relaxed text-white/35">
+        Ces noms seront visibles sur le site : vérifie que chaque personne est d&apos;accord. Jamais le nom
+        d&apos;un mineur.
+      </p>
       <datalist id="credit-roles">
         {ROLES.map((r) => (
           <option key={r} value={r} />
@@ -317,6 +321,10 @@ export default function ShootInfos({
     <section className="mt-12 border-t border-white/[0.07] pt-7">
       <h2 className="font-display text-[28px] font-light italic text-ivory">Infos du shoot</h2>
       <p className="mt-1 text-xs text-white/35">Tout est facultatif. Un champ vide n&apos;apparaît pas sur le site.</p>
+      <p className="mt-3 rounded-md border border-[#d8b46a]/25 bg-[#d8b46a]/[0.05] px-3.5 py-2.5 text-[11px] leading-relaxed text-white/55">
+        Mineurs reconnaissables sur les photos : publie seulement avec l&apos;accord écrit d&apos;un parent ou du club,
+        et ne mets jamais leur nom ni d&apos;info qui permette de les retrouver.
+      </p>
 
       <div className="mt-6 grid gap-7 sm:grid-cols-[1fr_280px] sm:gap-8">
         <div>
