@@ -50,35 +50,28 @@ async function attemptsOf(ctx: MutationCtx, key: string) {
     .unique();
 }
 
-// Avant de vérifier le code : cette adresse est-elle bloquée ?
-// Renvoie le nombre de secondes d'attente, ou 0.
-export const lockedFor = mutation({
-  args: { token: v.string(), key: v.string() },
-  handler: async (ctx, { token, key }) => {
-    checkAdmin(token);
-    const row = await attemptsOf(ctx, key);
-    const now = Date.now();
-    if (!row?.lockedUntil || row.lockedUntil <= now) return 0;
-    return Math.ceil((row.lockedUntil - now) / 1000);
-  },
-});
-
-export const recordFailure = mutation({
+// Appelée AVANT de vérifier le code : chaque essai est compté d'emblée, dans
+// une seule mutation (Convex les exécute l'une après l'autre). Des centaines
+// d'essais envoyés en même temps ne passent donc pas : au-delà du 5e, refus.
+// Renvoie le nombre de secondes d'attente, ou 0 si l'essai est autorisé.
+export const reserveAttempt = mutation({
   args: { token: v.string(), key: v.string() },
   handler: async (ctx, { token, key }) => {
     checkAdmin(token);
     const now = Date.now();
     const row = await attemptsOf(ctx, key);
+    if (row?.lockedUntil && row.lockedUntil > now) return Math.ceil((row.lockedUntil - now) / 1000);
     if (!row || now - row.windowStart > WINDOW_MS) {
       if (row) await ctx.db.delete(row._id);
       await ctx.db.insert("loginAttempts", { key, failures: 1, windowStart: now });
-      return;
+      return 0;
     }
-    const failures = row.failures + 1;
-    await ctx.db.patch(row._id, {
-      failures,
-      lockedUntil: failures >= MAX_FAILURES ? now + LOCK_MS : row.lockedUntil,
-    });
+    if (row.failures >= MAX_FAILURES) {
+      await ctx.db.patch(row._id, { lockedUntil: now + LOCK_MS });
+      return Math.ceil(LOCK_MS / 1000);
+    }
+    await ctx.db.patch(row._id, { failures: row.failures + 1 });
+    return 0;
   },
 });
 

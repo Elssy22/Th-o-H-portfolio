@@ -15,6 +15,9 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: false }, { status: 401 });
   }
   const { storageId, type, shootId } = await req.json();
+  if (typeof storageId !== "string" || !storageId.trim()) {
+    return NextResponse.json({ ok: false }, { status: 400 });
+  }
   const convex = getConvexServerClient();
   await convex.mutation(api.items.addToShoot, {
     token: process.env.ADMIN_SECRET as string,

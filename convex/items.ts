@@ -26,6 +26,8 @@ export const addToShoot = mutation({
   },
   handler: async (ctx, { token, shootId, storageId, type }) => {
     checkAdmin(token);
+    // Une photo sans fichier ferait planter l'affichage de toute la liste
+    if (!storageId.trim()) throw new Error("Fichier manquant");
     const items = await ctx.db
       .query("items")
       .withIndex("by_shoot", (q) => q.eq("shootId", shootId))

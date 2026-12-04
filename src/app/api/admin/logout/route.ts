@@ -9,11 +9,15 @@ export async function POST(req: NextRequest) {
   const { everywhere } = await req.json().catch(() => ({ everywhere: false }));
   const token = process.env.ADMIN_SECRET;
   if (cookie && token) {
-    const convex = getConvexServerClient();
-    if (everywhere === true && (await isValidSession(cookie))) {
-      await convex.mutation(api.auth.endAllSessions, { token });
-    } else {
-      await convex.mutation(api.auth.endSession, { token, hash: sessionHash(cookie) });
+    try {
+      const convex = getConvexServerClient();
+      if (everywhere === true && (await isValidSession(cookie))) {
+        await convex.mutation(api.auth.endAllSessions, { token });
+      } else {
+        await convex.mutation(api.auth.endSession, { token, hash: sessionHash(cookie) });
+      }
+    } catch {
+      // Convex injoignable : le cookie est quand même effacé ci-dessous
     }
   }
   const res = NextResponse.json({ ok: true });

@@ -76,6 +76,8 @@ export default function AdminLogin() {
         const { retryAfter } = await res.json().catch(() => ({ retryAfter: 900 }));
         const minutes = Math.max(1, Math.ceil(Number(retryAfter) / 60));
         setError(`Trop d'essais. Réessaie dans ${minutes} min.`);
+      } else if (res.status === 503) {
+        setError("Service momentanément indisponible, réessaie dans un instant.");
       } else {
         setError("Code incorrect, réessaie.");
       }
