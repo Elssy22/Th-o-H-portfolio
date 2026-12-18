@@ -8,7 +8,9 @@
  * @module
  */
 
+import type * as about from "../about.js";
 import type * as auth from "../auth.js";
+import type * as contact from "../contact.js";
 import type * as items from "../items.js";
 import type * as lib_admin from "../lib/admin.js";
 import type * as lib_readToken from "../lib/readToken.js";
@@ -23,7 +25,9 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  about: typeof about;
   auth: typeof auth;
+  contact: typeof contact;
   items: typeof items;
   "lib/admin": typeof lib_admin;
   "lib/readToken": typeof lib_readToken;

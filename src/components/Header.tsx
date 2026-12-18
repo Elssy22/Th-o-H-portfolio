@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 
 function InstagramIcon() {
   return (
@@ -38,16 +39,59 @@ function HomeIcon() {
   );
 }
 
+function AboutIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+      <circle cx="12" cy="8" r="3.5" />
+      <path d="M4.5 20.5c1.2-3.8 4-5.5 7.5-5.5s6.3 1.7 7.5 5.5" />
+    </svg>
+  );
+}
+
 export default function Header() {
+  const pathname = usePathname();
+  const onHome = pathname === "/";
+  const aboutActive = pathname === "/a-propos";
+
   return (
     <header className="header-fade-in sticky top-0 z-50 flex items-center justify-between px-5 py-4 border-b border-[#3a0d12] bg-black/90 backdrop-blur">
-      <button
-        aria-label="Retour en haut"
-        onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-        className="flex items-center justify-center w-6 text-white hover:opacity-70 transition-opacity"
-      >
-        <HomeIcon />
-      </button>
+      <div className="flex items-center gap-4">
+        {/* Sur l'accueil : remonte en haut ; ailleurs : ramène à l'accueil */}
+        {onHome ? (
+          <button
+            aria-label="Retour en haut"
+            onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+            className="flex items-center justify-center w-6 text-white hover:opacity-70 transition-opacity"
+          >
+            <HomeIcon />
+          </button>
+        ) : (
+          <Link
+            href="/"
+            aria-label="Accueil"
+            className="flex items-center justify-center w-6 text-white hover:opacity-70 transition-opacity"
+          >
+            <HomeIcon />
+          </Link>
+        )}
+        <Link
+          href="/a-propos"
+          aria-label="À propos"
+          aria-current={aboutActive ? "page" : undefined}
+          className="flex items-center gap-2 text-white transition-opacity hover:opacity-70"
+        >
+          <span className="md:hidden">
+            <AboutIcon />
+          </span>
+          <span
+            className={`hidden md:inline text-[11px] uppercase tracking-[0.25em] border-b pb-0.5 ${
+              aboutActive ? "border-white" : "border-transparent"
+            }`}
+          >
+            À propos
+          </span>
+        </Link>
+      </div>
       <Link href="/" className="text-sm tracking-[0.3em] uppercase font-serif absolute left-1/2 -translate-x-1/2">
         Théo Hamel
       </Link>
@@ -70,9 +114,9 @@ export default function Header() {
         >
           <LinkedInIcon />
         </a>
-        <a href="/contact" aria-label="Contact" className="hover:opacity-70 transition-opacity">
+        <Link href="/contact" aria-label="Contact" className="hover:opacity-70 transition-opacity">
           <MailIcon />
-        </a>
+        </Link>
       </div>
     </header>
   );
