@@ -53,6 +53,21 @@ export default defineSchema({
     lockedUntil: v.optional(v.number()),
   }).index("by_key", ["key"]),
 
+  // Page « À propos » : une seule ligne, modifiée depuis le back office
+  about: defineTable({
+    text: v.string(),
+    portraitStorageId: v.optional(v.string()),
+    updatedAt: v.number(),
+  }),
+
+  // Anti-spam du formulaire de contact : messages envoyés par adresse IP
+  // (empreinte, jamais l'IP en clair) sur une fenêtre d'une heure
+  contactAttempts: defineTable({
+    key: v.string(),
+    count: v.number(),
+    windowStart: v.number(),
+  }).index("by_key", ["key"]),
+
   items: defineTable({
     shootId: v.optional(v.id("shoots")),
     storageId: v.string(),

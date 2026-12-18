@@ -44,18 +44,17 @@ export const adminApi = {
   reorderItems: (orderedIds: string[]) => send("/api/admin/reorder", "POST", { orderedIds }),
   deleteItem: (id: Id<"items">) => send<{ ok: true; trashId: string | null }>("/api/admin/items", "DELETE", { id }),
   logout: (everywhere = false) => send("/api/admin/logout", "POST", { everywhere }),
+  setAboutText: (text: string) => send("/api/admin/about", "PATCH", { text }),
+  setPortrait: (storageId: string) => send("/api/admin/about", "POST", { storageId }),
+  removePortrait: () => send("/api/admin/about", "DELETE"),
 };
 
-// Envoie un fichier dans le stockage Convex puis le rattache au shoot.
+// Envoie un fichier dans le stockage Convex et renvoie son identifiant.
 // XHR plutôt que fetch pour pouvoir suivre la progression de l'envoi.
-export async function uploadMedia(
-  file: File,
-  shootId: Id<"shoots">,
-  onProgress: (ratio: number) => void
-) {
+export async function uploadFile(file: File, onProgress: (ratio: number) => void) {
   const { uploadUrl } = await send<{ uploadUrl: string }>("/api/admin/upload-url", "GET");
 
-  const storageId = await new Promise<string>((resolve, reject) => {
+  return new Promise<string>((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open("POST", uploadUrl);
     xhr.setRequestHeader("Content-Type", file.type);
@@ -73,7 +72,15 @@ export async function uploadMedia(
     xhr.onerror = () => reject(new Error("upload"));
     xhr.send(file);
   });
+}
 
+// Envoie un fichier dans le stockage Convex puis le rattache au shoot
+export async function uploadMedia(
+  file: File,
+  shootId: Id<"shoots">,
+  onProgress: (ratio: number) => void
+) {
+  const storageId = await uploadFile(file, onProgress);
   const type = file.type.startsWith("video") ? "video" : "image";
   await send("/api/admin/items", "POST", { storageId, type, shootId });
 }

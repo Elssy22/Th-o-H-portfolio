@@ -7,10 +7,24 @@ import Header from "@/components/Header";
 import { shootMeta } from "@/lib/shootFormat";
 
 const LAYOUTS = [
-  { key: "list", cols: "grid-cols-1 md:grid-cols-2", icon: "list" },
-  { key: "grid", cols: "grid-cols-2 md:grid-cols-4", icon: "grid" },
-  { key: "dense", cols: "grid-cols-3 md:grid-cols-6", icon: "dense" },
+  { key: "list", cols: "grid-cols-1 md:grid-cols-2", icon: "list", label: "Affichage en liste" },
+  { key: "grid", cols: "grid-cols-2 md:grid-cols-4", icon: "grid", label: "Affichage en grille" },
+  { key: "dense", cols: "grid-cols-3 md:grid-cols-6", icon: "dense", label: "Affichage en grille serrée" },
+  // Toutes les photos de tous les shoots, mélangées (nouvel ordre à chaque visite)
+  { key: "mix", cols: "grid-cols-3 md:grid-cols-5", icon: "mix", label: "Toutes les photos, au hasard" },
 ] as const;
+
+// Rang pseudo-aléatoire d'un média, stable pendant la visite : la grille
+// mélangée ne se réordonne pas quand un shoot est ajouté ou retiré en direct
+function shuffleRank(seed: number, id: string) {
+  let h = seed >>> 0;
+  for (let i = 0; i < id.length; i++) {
+    h = Math.imul(h ^ id.charCodeAt(i), 2654435761);
+    h ^= h >>> 15;
+  }
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return (h ^ (h >>> 16)) >>> 0;
+}
 
 function LayoutIcon({ kind }: { kind: string }) {
   if (kind === "list") {
@@ -29,6 +43,16 @@ function LayoutIcon({ kind }: { kind: string }) {
         <rect x="9" y="1" width="6" height="6" fill="currentColor" />
         <rect x="1" y="9" width="6" height="6" fill="currentColor" />
         <rect x="9" y="9" width="6" height="6" fill="currentColor" />
+      </svg>
+    );
+  }
+  if (kind === "mix") {
+    return (
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M1.5 4h2.5c3 0 5 8 8 8h2.5" />
+        <path d="M1.5 12h2.5c3 0 5-8 8-8h2.5" />
+        <path d="M12.5 2l2 2-2 2" />
+        <path d="M12.5 10l2 2-2 2" />
       </svg>
     );
   }
@@ -145,8 +169,17 @@ export default function Home() {
   const [closing, setClosing] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
   const [layout, setLayout] = useState<typeof LAYOUTS[number]["key"]>("grid");
+  // Graine tirée une fois par visite : l'ordre mélangé change à chaque visite
+  const [seed] = useState(() => Math.floor(Math.random() * 2 ** 32));
+  const isMix = layout === "mix";
+  const mixItems = isMix
+    ? visibleShoots
+        .flatMap((shoot) => shoot.items.map((item, index) => ({ shoot, item, index })))
+        .sort((a, b) => shuffleRank(seed, a.item._id) - shuffleRank(seed, b.item._id))
+    : [];
 
-  const refs = useRevealOnScroll(`${activeTag ?? ""}:${visibleShoots.length}`);
+  const tileCount = isMix ? mixItems.length : visibleShoots.length;
+  const refs = useRevealOnScroll(`${layout}:${activeTag ?? ""}:${tileCount}`);
   const currentLayout = LAYOUTS.find((l) => l.key === layout) ?? LAYOUTS[1];
   // Introuvable (shoot retiré entre-temps) : la visionneuse se ferme d'elle-même
   const openShoot = activeShoot !== null ? (withMedia.find((s) => s._id === activeShoot) ?? null) : null;
@@ -158,6 +191,14 @@ export default function Home() {
     setInfoOpen(false);
     setActivePhoto(0);
     setActiveShoot(visibleShoots[i]?._id ?? null);
+  }
+
+  // Grille mélangée : ouvre le shoot directement sur la photo cliquée
+  function openItem(shootId: string, index: number) {
+    setClosing(false);
+    setInfoOpen(false);
+    setActivePhoto(index);
+    setActiveShoot(shootId);
   }
 
   function closeLightbox() {
@@ -249,7 +290,38 @@ export default function Home() {
           className={`grid ${currentLayout.cols} gap-[2px] select-none`}
           onContextMenu={(e) => e.preventDefault()}
         >
-          {visibleShoots.map((shoot, i) => {
+          {isMix &&
+            mixItems.map(({ shoot, item, index }, i) => (
+              <button
+                key={item._id}
+                ref={(el) => {
+                  refs.current[i] = el;
+                }}
+                onClick={() => openItem(shoot._id, index)}
+                className="reveal relative aspect-[3/4] overflow-hidden bg-[#0a0a0a] group"
+              >
+                {item.type === "image" ? (
+                  <img
+                    src={item.url ?? ""}
+                    alt={mediaAlt(shoot, index)}
+                    draggable={false}
+                    loading={i < 15 ? "eager" : "lazy"}
+                    decoding="async"
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                  />
+                ) : (
+                  <CoverVideo src={item.url ?? ""} label={mediaAlt(shoot, index)} className="w-full h-full object-cover" />
+                )}
+                {shoot.title && (
+                  <div className="absolute inset-0 bg-black/0 group-hover:bg-black/55 transition-colors duration-300 flex items-center justify-center">
+                    <p className="px-3 text-[11px] uppercase tracking-wide opacity-0 group-hover:opacity-100 transition-opacity duration-300 text-center">
+                      {shoot.title}
+                    </p>
+                  </div>
+                )}
+              </button>
+            ))}
+          {!isMix && visibleShoots.map((shoot, i) => {
             const cover = shoot.items[0];
             return (
               <button
@@ -293,7 +365,9 @@ export default function Home() {
           {LAYOUTS.map((l) => (
             <button
               key={l.key}
-              aria-label={l.key}
+              aria-label={l.label}
+              title={l.label}
+              aria-pressed={layout === l.key}
               onClick={() => setLayout(l.key)}
               className={`p-2 rounded-full transition-colors ${
                 layout === l.key ? "bg-white text-black" : "text-white/60 hover:text-white"

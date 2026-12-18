@@ -60,8 +60,14 @@ export default function MentionsLegales() {
 
           <Section title="Données personnelles">
             <p>
-              Ce site ne collecte aucune donnée sur ses visiteurs : pas de formulaire, pas de compte, pas de mesure
-              d&apos;audience ni de cookie publicitaire.
+              Ce site ne crée pas de compte visiteur et n&apos;utilise ni mesure d&apos;audience ni cookie publicitaire.
+            </p>
+            <p>
+              Formulaire de contact : votre nom, votre adresse email et votre message servent uniquement à vous
+              répondre. Ils ne sont pas enregistrés sur le site : ils sont transmis par email à Théo Hamel via le
+              service d&apos;envoi Resend (Resend, Inc., États-Unis), puis conservés dans sa messagerie le temps
+              nécessaire à l&apos;échange. Base légale : votre demande. Pour limiter le spam, une empreinte anonymisée
+              de votre adresse IP est conservée une heure au plus.
             </p>
             <p>
               Les seules données personnelles publiées sont les images des personnes photographiées et les noms des
@@ -76,7 +82,7 @@ export default function MentionsLegales() {
               : la demande sera traitée rapidement. Vous pouvez aussi adresser une réclamation à la CNIL (cnil.fr).
             </p>
             <p>
-              Les hébergeurs sont situés hors de l&apos;Union européenne (États-Unis, données stockées au Canada) :
+              Les hébergeurs et le service d&apos;envoi d&apos;emails sont situés hors de l&apos;Union européenne (États-Unis, données stockées au Canada) :
               ces transferts sont encadrés par leurs garanties contractuelles.
             </p>
           </Section>
