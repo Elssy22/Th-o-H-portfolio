@@ -24,6 +24,19 @@ body {
   font-family: Arial, Helvetica, sans-serif;
 }
 
+/* Titres (font-serif) et textes en majuscules du site public : Bebas Neue.
+   Le back office (.admin-grain) garde ses propres polices. */
+.font-serif:not(.admin-grain *),
+.uppercase:not(.admin-grain *) {
+  font-family: var(--font-bebas), "Arial Narrow", Arial, sans-serif;
+  font-weight: 400;
+}
+/* Bebas est très étroite : les petits libellés en majuscules sont agrandis
+   (hauteur des capitales portée à 85 % de la taille du texte) */
+.uppercase:not(.admin-grain *) {
+  font-size-adjust: cap-height 0.85;
+}
+
 /* Grid item reveal-on-scroll animation */
 .reveal {
   opacity: 0;
