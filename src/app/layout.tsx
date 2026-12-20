@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Bebas_Neue, Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import ConvexClientProvider from "@/components/ConvexClientProvider";
+import { SITE_URL } from "@/lib/site";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -21,6 +22,8 @@ const bebas = Bebas_Neue({
 });
 
 export const metadata: Metadata = {
+  // Base des adresses absolues (aperçus de lien, référencement)
+  metadataBase: new URL(SITE_URL),
   title: "Théo Hamel",
   description: "Portfolio photo & vidéo de Théo Hamel",
   icons: {
@@ -30,6 +33,9 @@ export const metadata: Metadata = {
     title: "Théo Hamel",
     description: "Portfolio photo & vidéo de Théo Hamel",
     type: "website",
+    url: "/",
+    siteName: "Théo Hamel",
+    locale: "fr_FR",
   },
 };
 
