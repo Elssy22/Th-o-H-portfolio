@@ -10,8 +10,7 @@ const LAYOUTS = [
   { key: "list", cols: "grid-cols-1 md:grid-cols-2", icon: "list", label: "Affichage en liste" },
   { key: "grid", cols: "grid-cols-2 md:grid-cols-4", icon: "grid", label: "Affichage en grille" },
   { key: "dense", cols: "grid-cols-3 md:grid-cols-6", icon: "dense", label: "Affichage en grille serrée" },
-  // Toutes les photos de tous les shoots, mélangées (nouvel ordre à chaque visite).
-  // Affichage par défaut à l'arrivée sur le site
+  // Toutes les photos de tous les shoots, mélangées (nouvel ordre à chaque visite)
   { key: "mix", cols: "grid-cols-3 md:grid-cols-5", icon: "mix", label: "Toutes les photos, au hasard" },
 ] as const;
 
@@ -169,7 +168,7 @@ export default function Home() {
   const [activePhoto, setActivePhoto] = useState(0);
   const [closing, setClosing] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
-  const [layout, setLayout] = useState<typeof LAYOUTS[number]["key"]>("mix");
+  const [layout, setLayout] = useState<typeof LAYOUTS[number]["key"]>("grid");
   // Graine tirée une fois par visite : l'ordre mélangé change à chaque visite
   const [seed] = useState(() => Math.floor(Math.random() * 2 ** 32));
   const isMix = layout === "mix";
@@ -272,12 +271,12 @@ export default function Home() {
           </nav>
         )}
         {shoots === undefined && (
-          <div className="grid grid-cols-3 md:grid-cols-5 gap-[2px]">
-            {Array.from({ length: 15 }).map((_, i) => (
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-[2px]">
+            {Array.from({ length: 8 }).map((_, i) => (
               <div
                 key={i}
                 className="aspect-[3/4] bg-white/5 animate-pulse"
-                style={{ animationDelay: `${(i % 5) * 120}ms` }}
+                style={{ animationDelay: `${(i % 4) * 120}ms` }}
               />
             ))}
           </div>
